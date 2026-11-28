@@ -2376,7 +2376,7 @@ function saveState(){
   try{ localStorage.setItem('kolTovOrderState3', JSON.stringify(state)); }catch(e){}
 }
 /* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
-const ORDER_API = ''; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
 function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}

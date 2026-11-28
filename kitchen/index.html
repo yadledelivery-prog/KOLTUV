@@ -44,6 +44,7 @@ button.p{background:var(--wine);color:#fff;font-weight:700}
 <div class="ui">
   <h1>🖨 מדפסת מטבח</h1>
   <div class="sub">השאירו את החלון הזה פתוח במחשב הקופה. הזמנות שאושרו יודפסו כאן אוטומטית.</div>
+  <div class="sub" id="modeTxt" style="font-weight:700;margin-top:4px"></div>
 
   <div class="card">
     <div class="st"><span class="dot" id="dot"></span><span id="stTxt">מתחיל…</span></div>
@@ -69,11 +70,12 @@ button.p{background:var(--wine);color:#fff;font-weight:700}
 <div id="printArea"></div>
 
 <script>
-const DEFAULT_API = ''; // יעודכן אחרי פריסת Apps Script
+const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // יעודכן אחרי פריסת Apps Script
 const POLL_MS = 30000;
 const $ = id => document.getElementById(id);
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('kt_' + k); localStorage.setItem('kt_' + k, v) } catch (e) { return null } };
-const cfg = () => ({ api: ls('api') || DEFAULT_API, key: ls('key') || '', when: ls('when') || 'approved', width: ls('width') || 'w80', copies: +(ls('copies') || 1) });
+const URLW = new URLSearchParams(location.search).get('w'); // נקבע ע"י סקריפט ההפעלה: w80 / w58 / a4
+const cfg = () => ({ api: ls('api') || DEFAULT_API, key: ls('key') || '', when: ls('when') || 'approved', width: (['w80','w58','a4'].includes(URLW) ? URLW : ls('width')) || 'w80', copies: +(ls('copies') || 1) });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const t = () => new Date().toTimeString().slice(0, 5);
 function log(msg) { const li = document.createElement('li'); li.textContent = t() + ' · ' + msg; $('log').prepend(li); while ($('log').children.length > 60) $('log').lastChild.remove(); }
@@ -139,6 +141,7 @@ $('saveBtn').onclick = () => { ls('api', $('api').value.trim()); ls('key', $('ke
 $('nowBtn').onclick = poll;
 $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
 loadSet();
+$('modeTxt').textContent='מדפסת: '+({w80:'מדפסת קופה 80 מ"מ',w58:'מדפסת קופה 58 מ"מ',a4:'מדפסת לייזר / A4'}[cfg().width]);
 poll();
 setInterval(poll, POLL_MS);
 </script>
