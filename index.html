@@ -251,9 +251,9 @@ body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-i
 </section>
 
 <section class="step done" data-name="נשלח" hidden>
-  <b>תודה! ההזמנה נפתחה בווצאפ</b>
-  <p>שלחו את ההודעה שנפתחה. נחזור אליכם לאישור ולתיאום המקדמה.</p>
-  <div><button type="button" class="wa" id="resend">פתיחה מחדש בווצאפ</button></div>
+  <b id="doneT">תודה! ההזמנה נפתחה בווצאפ</b>
+  <p id="doneP">שלחו את ההודעה שנפתחה. נחזור אליכם לאישור ולתיאום המקדמה.</p>
+  <div id="resendW"><button type="button" class="wa" id="resend">פתיחה מחדש בווצאפ</button></div>
   <div><button type="button" id="restart">הזמנה חדשה</button></div>
 </section>
 
@@ -434,7 +434,12 @@ function show(i){cur=i;maxSeen=Math.max(maxSeen,Math.min(i,LAST));steps.forEach(
 let lastMsg="";
 const openWA=()=>{location.href="https://api.whatsapp.com/send?phone="+CFG.waPhone+"&text="+encodeURIComponent(lastMsg)};
 function tryNext(){const s=state(),e=validate(cur,s);if(e){const el=$("err"+cur);el.textContent=e;el.scrollIntoView({block:"center",behavior:"smooth"});return}
-  if(cur===LAST){const oid="W"+Date.now().toString().slice(-6);lastMsg=waText(s,oid)+bonLinkText(BON_BASE,{n:oid,f:formPayload()});show(LAST+1);setTimeout(openWA,150);return}show(cur+1)}
+  if(cur===LAST){const oid="W"+Date.now().toString().slice(-6);lastMsg=waText(s,oid)+bonLinkText(BON_BASE,{n:oid,f:formPayload()});
+    if(ORDER_API){const nb=$("next");if(nb.disabled)return;nb.disabled=true;nb.textContent="שולח…";const payload=b64e({n:oid,f:formPayload()});
+      apiCall({action:"new",type:"event",id:oid,payload,code:bonCode(payload),name:s.name,phone:s.phone,kind:"אירוע – "+s.p.name,
+        when:`${fmtDate(s.date)} ${s.time} · ${s.deliv} ${s.supTime}`,claimed:s.est,text:waText(s,oid).replace(/\*/g,"")})
+      .then(r=>{if(!r||!r.ok)throw 0;nb.disabled=false;show(LAST+1);$("doneT").textContent="תודה! ההזמנה נשלחה · מספר "+r.id;$("doneP").textContent="נחזור אליכם לאישור ולתיאום המקדמה.";$("resendW").hidden=true})
+      .catch(()=>{nb.disabled=false;show(LAST+1);setTimeout(openWA,150)});return}show(LAST+1);setTimeout(openWA,150);return}show(cur+1)}
 $("next").onclick=tryNext;$("back").onclick=()=>{if(cur>0)show(cur-1)};
 $("resend").onclick=openWA;$("restart").onclick=()=>{["draft","step","max"].forEach(store.del);location.reload()};
 function even(){const s=state();for(const c in s.bySel){const arr=s.bySel[c];if(arr.length<2)continue;let rem=s.g;arr.forEach((m,j)=>{const q=j===arr.length-1?rem:Math.round(s.g/arr.length);rem-=q;splitQ[m.k]=q})}
@@ -456,12 +461,14 @@ $("f").addEventListener("input",e=>{
 const num2=v=>Math.max(0,parseInt(v,10)||0);
 $("f").addEventListener("change",e=>{if(e.target.name==="pkg"){buildMains();splitQ={};splitTouched=false}render();save()});
 
-/* ===== אימות הזמנה + בון למטבח (נפתח מהקישור שבהודעת הווצאפ) ===== */
+/* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
+const ORDER_API = ''; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
 function bonCode(p){let h=2166136261;const k='koltuv'+p;for(let i=0;i<k.length;i++){h^=k.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().slice(-4)}
 function bonLinkText(base,obj){const p=b64e(obj);return `\n\n🔒 לאימות ההזמנה והדפסת בון (לשימוש המעדנייה):\n${base}#bon=${p}\nקוד אימות: ${bonCode(p)}`}
-function bonPayload(){const m=/#bon=([A-Za-z0-9_-]+)/.exec(location.hash);if(!m)return null;try{return {raw:m[1],data:b64d(m[1])}}catch(e){return {raw:m[1],error:true}}}
+function bonPayload(){const m=/#bon=([A-Za-z0-9_-]+)/.exec(location.hash);if(!m)return null;const o=/[&#]oid=([A-Za-z0-9_-]+)/.exec(location.hash);try{return {raw:m[1],oid:o?o[1]:'',data:b64d(m[1])}}catch(e){return {raw:m[1],error:true}}}
 function bonEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function bonStore(k,v){try{if(v===undefined)return localStorage.getItem('bon_'+k);localStorage.setItem('bon_'+k,v)}catch(e){return null}}
 /* d = {kind, id, code, total, priced, meta:[[k,v]], sections:[{h,lines:[]}], notes:[]} */
@@ -519,6 +526,11 @@ function showBon(d){
     <div class="bon-row"><select class="s" id="bonW">
       <option value="w80">מדפסת קופה 80 מ"מ</option><option value="w58">מדפסת קופה 58 מ"מ</option><option value="a4">דף A4 רגיל</option></select></div>
     <p class="sub" style="margin-top:10px">ההדפסה נפתחת אחרי סימון אישור או תשלום.</p>
+    ${d.oid&&ORDER_API?`<div class="bon-srv"><h3 style="margin:16px 0 6px;color:#6b1a22">ניהול ההזמנה במערכת</h3>
+      <div id="srvStatus" class="sub">טוען סטטוס…</div>
+      <input id="srvKey" type="password" inputmode="numeric" placeholder="קוד מנהל (פעם אחת במכשיר הזה)" style="font:inherit;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box;margin:6px 0">
+      <div class="bon-row"><button class="p" data-st="אושר">✅ אשר (הבון יודפס במטבח)</button></div>
+      <div class="bon-row"><button class="s" data-st="שולם">💳 סמן שולם</button><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
   </div><div id="bonPrint"></div>`;
   const $b=id=>document.getElementById(id);
   $b('bonW').value=width;$b('bonW').onchange=e=>bonStore('width',e.target.value);
@@ -529,11 +541,20 @@ function showBon(d){
   const doPrint=html=>{const w=$b('bonW').value;
     $b('bonPage').textContent=w==='a4'?'@page{size:A4;margin:12mm}':'@page{margin:2mm}';
     $b('bonPrint').innerHTML=`<div class="tk ${w}">${html}</div>`;bonStore('printed_'+d.id,stamp());setTimeout(()=>window.print(),50)};
-  $b('bonK').onclick=()=>doPrint(`<div class="t1">בון למטבח</div><div class="t2">${bonEsc(d.kind)} · ${bonEsc(d.id)}</div>
+  const kitchenHtml=(st)=>`<div class="t1">בון למטבח</div><div class="t2">${bonEsc(d.kind)} · ${bonEsc(d.id)}</div>
     ${d.meta.map(([k,v])=>`<div class="m"><span>${bonEsc(k)}</span><b>${bonEsc(v)}</b></div>`).join('')}
     ${d.sections.filter(s=>s.lines.length||s.h).map(s=>`<h3>${bonEsc(s.h)}</h3><ul>${s.lines.map(l=>`<li>${bonEsc(l)}</li>`).join('')}</ul>`).join('')}
     ${d.notes.filter(Boolean).map(n=>`<div class="nt">${bonEsc(n)}</div>`).join('')}
-    <div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
+    <div class="ft">${bonEsc(st)} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`;
+  window.__kitchenHtml=kitchenHtml;window.__bonData=d;
+  $b('bonK').onclick=()=>doPrint(kitchenHtml(status()));
+  if(d.oid&&ORDER_API){const key=()=>{const v=$b('srvKey').value.trim();if(v)bonStore('key',v);return v||bonStore('key')||''};
+    if(bonStore('key'))$b('srvKey').style.display='none';
+    const showSt=r=>{$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printed?' · הודפס '+bonEsc(r.printed):''}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
+    if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
+    document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').focus();return}
+      btn.disabled=true;$b('srvStatus').textContent='שומר…';
+      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r)}).catch(()=>{btn.disabled=false;showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
@@ -572,7 +593,7 @@ function startBon(){const P=bonPayload();if(!P)return false;if(P.error||!P.data|
     {h:`סלטים (${s.sal.length})`,lines:s.sal},{h:"תוספות",lines:s.sides}];
   if(s.bread!=="ללא")sections.push({h:"לחמניות",lines:[`${s.bread} × ${s.breadQty}`]});
   if(s.svc.length)sections.push({h:"נוסף",lines:s.svc});
-  showBon({kind:"אירוע",id,code:bonCode(P.raw),total:s.est!=null?`הערכת מחיר (מחושבת): ${nis(s.est)}`:"הצעת מחיר אישית",priced,meta,sections,
+  showBon({kind:"אירוע",id,oid:P.oid,totalNum:s.est,code:bonCode(P.raw),total:s.est!=null?`הערכת מחיר (מחושבת): ${nis(s.est)}`:"הצעת מחיר אישית",priced,meta,sections,
     notes:[s.menuNotes?"בקשות לתפריט: "+s.menuNotes:"",s.notes?"הערות: "+s.notes:""]});
   return true}
 

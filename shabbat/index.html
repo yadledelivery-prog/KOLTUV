@@ -663,6 +663,10 @@ function t(heText){
 
 // מחרוזות ממשק כלליות (לא תלויות משתנים)
 const UI_T = {
+  'שליחת ההזמנה': {en:'Send order', ru:'Отправить заказ', es:'Enviar pedido', fr:'Envoyer la commande'},
+  'שולח…': {en:'Sending…', ru:'Отправка…', es:'Enviando…', fr:'Envoi…'},
+  'ההזמנה נשלחה': {en:'Order sent', ru:'Заказ отправлен', es:'Pedido enviado', fr:'Commande envoyée'},
+  'לא הצלחנו לשלוח — אפשר לשלוח בווצאפ': {en:'Could not send — you can send via WhatsApp', ru:'Не удалось отправить — отправьте через WhatsApp', es:'No se pudo enviar — puede enviarlo por WhatsApp', fr:"Échec de l'envoi — envoyez par WhatsApp"},
   'מבצע': {en:'Sale', ru:'Акция', es:'Oferta', fr:'Promo'},
   'כלי 500 מ"ל — אפשר להזמין כמה כלים': {en:'500 ml container — order as many as you like', ru:'Контейнер 500 мл — можно заказать несколько', es:'Envase de 500 ml — puede pedir varios', fr:'Barquette de 500 ml — commandez-en plusieurs'},
   'לתפריט האירועים': {en:'See the event menu', ru:'Меню мероприятий', es:'Ver menú de eventos', fr:'Voir le menu événements'},
@@ -1123,10 +1127,11 @@ document.addEventListener('click',e=>{
 }, true);
 
 /* ===== חגיגה בשליחה ===== */
-function celebrate(){
+function celebrate(srvId){
   const c=document.getElementById('celebrate'); if(!c) return;
   const TT={he:['שבת שלום','ההזמנה נפתחה בווצאפ — שלחו אותה ונחזור אליכם לאישור'],en:['Shabbat Shalom','Your order opened in WhatsApp — send it and we will confirm'],ru:['Шаббат шалом','Заказ открыт в WhatsApp — отправьте его, и мы подтвердим'],es:['Shabat Shalom','Su pedido se abrió en WhatsApp — envíelo y lo confirmaremos'],fr:['Chabbat Chalom','Votre commande est ouverte dans WhatsApp — envoyez-la et nous confirmerons']};
-  const tt=TT[state.lang]||TT.he; document.getElementById('celebTitle').textContent=tt[0]; document.getElementById('celebSub').textContent=tt[1];
+  const TS={he:['שבת שלום','ההזמנה נשלחה! נחזור אליכם לאישור ותשלום'],en:['Shabbat Shalom','Order sent! We will contact you to confirm and arrange payment'],ru:['Шаббат шалом','Заказ отправлен! Мы свяжемся с вами для подтверждения и оплаты'],es:['Shabat Shalom','¡Pedido enviado! Le contactaremos para confirmar y coordinar el pago'],fr:['Chabbat Chalom','Commande envoyée ! Nous vous contacterons pour confirmer et régler']};
+  let tt=(srvId?TS:TT)[state.lang]||(srvId?TS:TT).he; if(srvId) tt=[tt[0],tt[1]+' · #'+srvId]; document.getElementById('celebTitle').textContent=tt[0]; document.getElementById('celebSub').textContent=tt[1];
   c.hidden=false;
   for(let i=0;i<36;i++){ const sp=document.createElement('div'); sp.className='spark'; const a=Math.random()*Math.PI*2, d=80+Math.random()*160;
     sp.style.left='50%'; sp.style.top='38%'; sp.style.setProperty('--dx',Math.cos(a)*d+'px'); sp.style.setProperty('--dy',Math.sin(a)*d+'px'); sp.style.animationDelay=(Math.random()*.5)+'s';
@@ -2215,6 +2220,7 @@ function renderALCSummary(){
   state.lang = 'he';
   let receiptTextHebrew = buildALCReceiptText(orderNum, total);
   state.lang = savedLang;
+  window.__plainHe = receiptTextHebrew; window.__orderNum = orderNum;
   receiptTextHebrew += shabbatBonLink(orderNum);
 
   window.__receiptText = receiptTextHebrew;
@@ -2234,7 +2240,8 @@ function renderALCSummary(){
       </div>
     </div>
     <div class="summary-actions">
-      <a class="btn-whatsapp" href="${waLink}" target="_blank" rel="noopener" onclick="logSubmission('נשלח בוואטסאפ', ${total}, window.__receiptText); celebrate()">${tui('שליחת ההזמנה בוואטסאפ')}</a>
+      ${ORDER_API?`<button class="btn-whatsapp" id="srvSend" style="width:100%;border:0;font-size:17px;cursor:pointer" onclick="sendOrderServer()">${tui('שליחת ההזמנה')}</button>`:''}
+      <a class="btn-whatsapp" ${ORDER_API?'id="waFallback" style="display:none"':''} href="${waLink}" target="_blank" rel="noopener" onclick="logSubmission('נשלח בוואטסאפ', ${total}, window.__receiptText); celebrate()">${tui('שליחת ההזמנה בוואטסאפ')}</a>
       <button class="btn btn-copy" onclick="copyReceipt()">${tui('העתקת ההזמנה להדפסה')}</button>
       <button class="btn btn-secondary" onclick="window.print()">${tui('הדפסה ישירה')}</button>
       <div class="copied-msg" id="copiedMsg"></div>
@@ -2276,6 +2283,7 @@ function renderSummary(){
     saladThirdText: saladSummary('saladsThird','saladsThirdSkip', saladsThirdFree(state.guests), null),
     total});
   state.lang = savedLang;
+  window.__plainHe = receiptTextHebrew; window.__orderNum = orderNum;
   receiptTextHebrew += shabbatBonLink(orderNum);
 
   window.__receiptText = receiptTextHebrew;
@@ -2295,7 +2303,8 @@ function renderSummary(){
       </div>
     </div>
     <div class="summary-actions">
-      <a class="btn-whatsapp" href="${waLink}" target="_blank" rel="noopener" onclick="logSubmission('נשלח בוואטסאפ', ${total}, window.__receiptText); celebrate()">${tui('שליחת ההזמנה בוואטסאפ')}</a>
+      ${ORDER_API?`<button class="btn-whatsapp" id="srvSend" style="width:100%;border:0;font-size:17px;cursor:pointer" onclick="sendOrderServer()">${tui('שליחת ההזמנה')}</button>`:''}
+      <a class="btn-whatsapp" ${ORDER_API?'id="waFallback" style="display:none"':''} href="${waLink}" target="_blank" rel="noopener" onclick="logSubmission('נשלח בוואטסאפ', ${total}, window.__receiptText); celebrate()">${tui('שליחת ההזמנה בוואטסאפ')}</a>
       <button class="btn btn-copy" onclick="copyReceipt()">${tui('העתקת ההזמנה להדפסה')}</button>
       <button class="btn btn-secondary" onclick="window.print()">${tui('הדפסה ישירה')}</button>
       <div class="copied-msg" id="copiedMsg"></div>
@@ -2366,12 +2375,14 @@ function syncField(key, val){
 function saveState(){
   try{ localStorage.setItem('kolTovOrderState3', JSON.stringify(state)); }catch(e){}
 }
-/* ===== אימות הזמנה + בון למטבח (נפתח מהקישור שבהודעת הווצאפ) ===== */
+/* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
+const ORDER_API = ''; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
 function bonCode(p){let h=2166136261;const k='koltuv'+p;for(let i=0;i<k.length;i++){h^=k.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().slice(-4)}
 function bonLinkText(base,obj){const p=b64e(obj);return `\n\n🔒 לאימות ההזמנה והדפסת בון (לשימוש המעדנייה):\n${base}#bon=${p}\nקוד אימות: ${bonCode(p)}`}
-function bonPayload(){const m=/#bon=([A-Za-z0-9_-]+)/.exec(location.hash);if(!m)return null;try{return {raw:m[1],data:b64d(m[1])}}catch(e){return {raw:m[1],error:true}}}
+function bonPayload(){const m=/#bon=([A-Za-z0-9_-]+)/.exec(location.hash);if(!m)return null;const o=/[&#]oid=([A-Za-z0-9_-]+)/.exec(location.hash);try{return {raw:m[1],oid:o?o[1]:'',data:b64d(m[1])}}catch(e){return {raw:m[1],error:true}}}
 function bonEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function bonStore(k,v){try{if(v===undefined)return localStorage.getItem('bon_'+k);localStorage.setItem('bon_'+k,v)}catch(e){return null}}
 /* d = {kind, id, code, total, priced, meta:[[k,v]], sections:[{h,lines:[]}], notes:[]} */
@@ -2429,6 +2440,11 @@ function showBon(d){
     <div class="bon-row"><select class="s" id="bonW">
       <option value="w80">מדפסת קופה 80 מ"מ</option><option value="w58">מדפסת קופה 58 מ"מ</option><option value="a4">דף A4 רגיל</option></select></div>
     <p class="sub" style="margin-top:10px">ההדפסה נפתחת אחרי סימון אישור או תשלום.</p>
+    ${d.oid&&ORDER_API?`<div class="bon-srv"><h3 style="margin:16px 0 6px;color:#6b1a22">ניהול ההזמנה במערכת</h3>
+      <div id="srvStatus" class="sub">טוען סטטוס…</div>
+      <input id="srvKey" type="password" inputmode="numeric" placeholder="קוד מנהל (פעם אחת במכשיר הזה)" style="font:inherit;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box;margin:6px 0">
+      <div class="bon-row"><button class="p" data-st="אושר">✅ אשר (הבון יודפס במטבח)</button></div>
+      <div class="bon-row"><button class="s" data-st="שולם">💳 סמן שולם</button><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
   </div><div id="bonPrint"></div>`;
   const $b=id=>document.getElementById(id);
   $b('bonW').value=width;$b('bonW').onchange=e=>bonStore('width',e.target.value);
@@ -2439,11 +2455,20 @@ function showBon(d){
   const doPrint=html=>{const w=$b('bonW').value;
     $b('bonPage').textContent=w==='a4'?'@page{size:A4;margin:12mm}':'@page{margin:2mm}';
     $b('bonPrint').innerHTML=`<div class="tk ${w}">${html}</div>`;bonStore('printed_'+d.id,stamp());setTimeout(()=>window.print(),50)};
-  $b('bonK').onclick=()=>doPrint(`<div class="t1">בון למטבח</div><div class="t2">${bonEsc(d.kind)} · ${bonEsc(d.id)}</div>
+  const kitchenHtml=(st)=>`<div class="t1">בון למטבח</div><div class="t2">${bonEsc(d.kind)} · ${bonEsc(d.id)}</div>
     ${d.meta.map(([k,v])=>`<div class="m"><span>${bonEsc(k)}</span><b>${bonEsc(v)}</b></div>`).join('')}
     ${d.sections.filter(s=>s.lines.length||s.h).map(s=>`<h3>${bonEsc(s.h)}</h3><ul>${s.lines.map(l=>`<li>${bonEsc(l)}</li>`).join('')}</ul>`).join('')}
     ${d.notes.filter(Boolean).map(n=>`<div class="nt">${bonEsc(n)}</div>`).join('')}
-    <div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
+    <div class="ft">${bonEsc(st)} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`;
+  window.__kitchenHtml=kitchenHtml;window.__bonData=d;
+  $b('bonK').onclick=()=>doPrint(kitchenHtml(status()));
+  if(d.oid&&ORDER_API){const key=()=>{const v=$b('srvKey').value.trim();if(v)bonStore('key',v);return v||bonStore('key')||''};
+    if(bonStore('key'))$b('srvKey').style.display='none';
+    const showSt=r=>{$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printed?' · הודפס '+bonEsc(r.printed):''}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
+    if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
+    document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').focus();return}
+      btn.disabled=true;$b('srvStatus').textContent='שומר…';
+      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r)}).catch(()=>{btn.disabled=false;showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
@@ -2480,12 +2505,19 @@ function hebrewOrder(orderNum){
       saladMainText:saladSummary('saladsMain','saladsMainSkip',saladsMainFree(state.guests),SALAD_EXTRA_PRICE),
       saladThirdText:saladSummary('saladsThird','saladsThirdSkip',saladsThirdFree(state.guests),null),total});}
   state.lang=saved;return {text,total};}
+function sendOrderServer(){const b=document.getElementById('srvSend');if(!b||b.disabled)return;b.disabled=true;b.textContent=tui('שולח…');
+  const n=window.__orderNum,payload=b64e({n,s:bonState()}),total=calcTotal(),k=kitchenFromText(window.__plainHe||'');
+  const when=(k.meta.find(m=>/איסוף|משלוח/.test(m[0]))||['',''])[1];
+  apiCall({action:'new',type:'shabbat',id:n,payload,code:bonCode(payload),name:state.name,phone:state.phone,when,claimed:total,text:window.__plainHe,
+    kind:state.orderType==='alc'?'שבת – בחירה חופשית':'שבת קומפלט'})
+  .then(r=>{if(!r||!r.ok)throw 0;b.textContent='✓ '+tui('ההזמנה נשלחה')+' · '+r.id;logSubmission('נשלח למערכת',total,window.__receiptText);celebrate(r.id)})
+  .catch(()=>{b.disabled=false;b.textContent=tui('לא הצלחנו לשלוח — אפשר לשלוח בווצאפ');const w=document.getElementById('waFallback');if(w)w.style.display='block'});}
 function shabbatBonLink(orderNum){return bonLinkText(BON_BASE,{n:orderNum,s:bonState()})}
 function startBon(){const P=bonPayload();if(!P)return false;if(P.error||!P.data||!P.data.s){showBonError();return true}
   Object.assign(state,P.data.s);state.lang='he';const id=P.data.n||'';
   let r;try{r=hebrewOrder(id)}catch(e){showBonError();return true}
   const k=kitchenFromText(r.text);
-  showBon({kind:state.orderType==='alc'?'שבת – בחירה חופשית':'שבת קומפלט',id,code:bonCode(P.raw),total:'סה"כ לתשלום (מחושב): '+r.total+' ₪',priced:r.text,meta:k.meta,sections:k.sections,notes:k.notes});
+  showBon({kind:state.orderType==='alc'?'שבת – בחירה חופשית':'שבת קומפלט',id,oid:P.oid,totalNum:r.total,code:bonCode(P.raw),total:'סה"כ לתשלום (מחושב): '+r.total+' ₪',priced:r.text,meta:k.meta,sections:k.sections,notes:k.notes});
   return true;}
 
 function loadState(){

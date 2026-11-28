@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מדפסת מטבח · כל טוב</title>
+<style>
+:root{--wine:#6b1a22;--bg:#efe8da;--ok:#2e7d32;--warn:#c77700;--err:#c62828}
+body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#222}
+.ui{max-width:640px;margin:0 auto;padding:16px}
+h1{color:var(--wine);margin:0 0 4px;font-size:24px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.st{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+.dot{width:16px;height:16px;border-radius:50%;background:#aaa;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}
+input,select{font:inherit;font-size:16px;padding:9px;border:1px solid #ccc;border-radius:8px;width:100%;box-sizing:border-box}
+button{font:inherit;font-size:16px;padding:11px 14px;border-radius:10px;border:0;cursor:pointer;background:#eee}
+button.p{background:var(--wine);color:#fff;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#log{list-style:none;padding:0;margin:0;font-size:14px;max-height:50vh;overflow:auto}
+#log li{padding:6px 0;border-bottom:1px solid #eee}
+.sub{color:#666;font-size:13px}
+#frames{position:fixed;left:-9999px;top:0;width:500px;height:800px;overflow:hidden}
+#frames iframe{width:500px;height:800px;border:0}
+#printArea{display:none}
+/* בון */
+.tk{direction:rtl;color:#000;font-family:Arial,sans-serif;line-height:1.35}
+.tk.w80{width:72mm;font-size:13px}.tk.w58{width:48mm;font-size:11px}.tk.a4{width:180mm;font-size:16px}
+.tk .t1{text-align:center;font-size:1.6em;font-weight:900;border-bottom:2px solid #000;padding-bottom:1mm;margin-bottom:1.5mm}
+.tk .t2{text-align:center;font-size:1.05em;margin-bottom:2mm}
+.tk .m{display:flex;justify-content:space-between;gap:2mm;border-bottom:1px dotted #000;padding:.6mm 0}.tk .m b{font-weight:900}
+.tk h3{margin:2.5mm 0 1mm;font-size:1.12em;font-weight:900;border-bottom:1.5px solid #000}
+.tk ul{list-style:none;margin:0;padding:0}.tk li{font-size:1.1em;font-weight:700;padding:.5mm 0;display:flex;gap:1.5mm}.tk li:before{content:"☐";font-weight:400}
+.tk .nt{border:2px solid #000;padding:1.5mm;margin-top:2.5mm;font-weight:700;font-size:1.1em;white-space:pre-wrap}
+.tk .ft{margin-top:3mm;border-top:2px solid #000;padding-top:1mm;font-size:.85em;text-align:center}
+.tk .pb{page-break-after:always;break-after:page}
+@media print{body{background:#fff}.ui,#frames{display:none!important}#printArea{display:block}}
+</style>
+<style id="pageSize">@page{margin:2mm}</style>
+</head>
+<body>
+<div class="ui">
+  <h1>🖨 מדפסת מטבח</h1>
+  <div class="sub">השאירו את החלון הזה פתוח במחשב הקופה. הזמנות שאושרו יודפסו כאן אוטומטית.</div>
+
+  <div class="card">
+    <div class="st"><span class="dot" id="dot"></span><span id="stTxt">מתחיל…</span></div>
+    <div class="sub" id="stSub"></div>
+    <div class="row"><button class="p" id="nowBtn">בדוק עכשיו</button><button id="testBtn">הדפסת ניסיון</button></div>
+  </div>
+
+  <div class="card"><b>יומן</b><ul id="log"></ul></div>
+
+  <details class="card" id="setBox">
+    <summary><b>הגדרות</b></summary>
+    <label>כתובת השרת (Web App)</label><input id="api" dir="ltr">
+    <label>קוד מנהל</label><input id="key" type="password" inputmode="numeric">
+    <label>מתי להדפיס</label>
+    <select id="when"><option value="approved">ברגע שההזמנה אושרה (או שולמה)</option><option value="paid">רק אחרי תשלום</option></select>
+    <label>גודל נייר</label>
+    <select id="width"><option value="w80">מדפסת קופה 80 מ"מ</option><option value="w58">מדפסת קופה 58 מ"מ</option><option value="a4">דף A4</option></select>
+    <label>עותקים לכל הזמנה</label><select id="copies"><option>1</option><option>2</option></select>
+    <div class="row"><button class="p" id="saveBtn">שמירה</button></div>
+  </details>
+</div>
+<div id="frames"></div>
+<div id="printArea"></div>
+
+<script>
+const DEFAULT_API = ''; // יעודכן אחרי פריסת Apps Script
+const POLL_MS = 30000;
+const $ = id => document.getElementById(id);
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('kt_' + k); localStorage.setItem('kt_' + k, v) } catch (e) { return null } };
+const cfg = () => ({ api: ls('api') || DEFAULT_API, key: ls('key') || '', when: ls('when') || 'approved', width: ls('width') || 'w80', copies: +(ls('copies') || 1) });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const t = () => new Date().toTimeString().slice(0, 5);
+function log(msg) { const li = document.createElement('li'); li.textContent = t() + ' · ' + msg; $('log').prepend(li); while ($('log').children.length > 60) $('log').lastChild.remove(); }
+function status(cls, txt, sub) { $('dot').className = 'dot ' + cls; $('stTxt').textContent = txt; $('stSub').textContent = sub || ''; }
+function api(o) { const c = cfg(); return fetch(c.api, { method: 'POST', body: JSON.stringify({ ...o, key: c.key }) }).then(r => r.json()); }
+
+/* טוען את דף התפריט המתאים בחלון נסתר ומבקש ממנו את הבון – כך החישוב זהה בדיוק לאתר */
+function renderTicket(o) {
+  return new Promise((resolve, reject) => {
+    const f = document.createElement('iframe');
+    f.src = (o.type === 'event' ? '../' : '../shabbat/') + '#bon=' + o.payload + '&oid=' + encodeURIComponent(o.id);
+    $('frames').appendChild(f);
+    let tries = 0;
+    const iv = setInterval(() => {
+      tries++;
+      try {
+        const w = f.contentWindow;
+        if (w && typeof w.__kitchenHtml === 'function') {
+          clearInterval(iv);
+          let html = w.__kitchenHtml(o.status);
+          if (o.note) html = html.replace('<div class="ft">', `<div class="nt">הערת מנהל: ${esc(o.note)}</div><div class="ft">`);
+          f.remove(); resolve(html); return;
+        }
+      } catch (e) { }
+      if (tries > 60) { clearInterval(iv); f.remove(); reject(new Error('לא נטען')); }
+    }, 250);
+  });
+}
+
+function printHtml(html) {
+  const c = cfg();
+  $('pageSize').textContent = c.width === 'a4' ? '@page{size:A4;margin:12mm}' : '@page{margin:2mm}';
+  const one = `<div class="tk ${c.width}">${html}</div>`;
+  $('printArea').innerHTML = Array.from({ length: c.copies }, (_, i) => i < c.copies - 1 ? one.replace('</div>', '</div>') + '<div class="pb"></div>' : one).join('');
+  window.print();
+}
+
+let busy = false;
+async function poll() {
+  const c = cfg();
+  if (!c.api || !c.key) { status('warn', 'צריך להגדיר כתובת שרת וקוד מנהל', 'פתחו את "הגדרות" למטה'); $('setBox').open = true; return; }
+  if (busy) return; busy = true;
+  try {
+    const r = await api({ action: 'pending', when: c.when });
+    if (!r.ok) { status('err', 'שגיאה מהשרת', r.error || ''); busy = false; return; }
+    status('ok', 'מחובר · מחכה להזמנות', 'בדיקה אחרונה ' + t() + (r.orders.length ? ` · ${r.orders.length} להדפסה` : ''));
+    for (const o of r.orders) {
+      try {
+        const html = await renderTicket(o);
+        printHtml(html);
+        await new Promise(res => setTimeout(res, 1500));
+        await api({ action: 'printed', id: o.id });
+        log(`הודפס בון ${o.id}`);
+      } catch (e) { log(`⚠ בעיה בהדפסת ${o.id}: ${e.message}`); }
+    }
+  } catch (e) { status('err', 'אין חיבור לשרת', 'ננסה שוב בעוד 30 שניות'); }
+  busy = false;
+}
+
+// הגדרות
+function loadSet() { const c = cfg(); $('api').value = c.api; $('key').value = c.key; $('when').value = c.when; $('width').value = c.width; $('copies').value = String(c.copies); }
+$('saveBtn').onclick = () => { ls('api', $('api').value.trim()); ls('key', $('key').value.trim()); ls('when', $('when').value); ls('width', $('width').value); ls('copies', $('copies').value); $('setBox').open = false; log('ההגדרות נשמרו'); poll(); };
+$('nowBtn').onclick = poll;
+$('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
+loadSet();
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>
