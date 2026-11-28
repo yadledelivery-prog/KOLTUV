@@ -119,7 +119,7 @@ async function poll() {
   if (!c.api || !c.key) { status('warn', 'צריך להגדיר כתובת שרת וקוד מנהל', 'פתחו את "הגדרות" למטה'); $('setBox').open = true; return; }
   if (busy) return; busy = true;
   try {
-    const r = await api({ action: 'pending', when: c.when });
+    const r = await api({ action: 'pending', when: c.when, target: c.width === 'a4' ? 'a4' : 'receipt' });
     if (!r.ok) { status('err', 'שגיאה מהשרת', r.error || ''); busy = false; return; }
     status('ok', 'מחובר · מחכה להזמנות', 'בדיקה אחרונה ' + t() + (r.orders.length ? ` · ${r.orders.length} להדפסה` : ''));
     for (const o of r.orders) {

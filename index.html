@@ -529,7 +529,8 @@ function showBon(d){
     ${d.oid&&ORDER_API?`<div class="bon-srv"><h3 style="margin:16px 0 6px;color:#6b1a22">ניהול ההזמנה במערכת</h3>
       <div id="srvStatus" class="sub">טוען סטטוס…</div>
       <input id="srvKey" type="password" inputmode="numeric" placeholder="קוד מנהל (פעם אחת במכשיר הזה)" style="font:inherit;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box;margin:6px 0">
-      <div class="bon-row"><button class="p" data-st="אושר">✅ אשר (הבון יודפס במטבח)</button></div>
+      <div class="sub" style="font-weight:700;color:#333">אישור ושליחה להדפסה:</div>
+      <div class="bon-row"><button class="p" data-st="אושר" data-pr="קופה">✅ אשר · 🧾 הדפס בקופה</button><button class="p" data-st="אושר" data-pr="A4">✅ אשר · 📄 הדפס ב-A4</button></div>
       <div class="bon-row"><button class="s" data-st="שולם">💳 סמן שולם</button><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
   </div><div id="bonPrint"></div>`;
   const $b=id=>document.getElementById(id);
@@ -550,11 +551,11 @@ function showBon(d){
   $b('bonK').onclick=()=>doPrint(kitchenHtml(status()));
   if(d.oid&&ORDER_API){const key=()=>{const v=$b('srvKey').value.trim();if(v)bonStore('key',v);return v||bonStore('key')||''};
     if(bonStore('key'))$b('srvKey').style.display='none';
-    const showSt=r=>{$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printed?' · הודפס '+bonEsc(r.printed):''}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
+    const showSt=r=>{$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
     if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
     document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').focus();return}
       btn.disabled=true;$b('srvStatus').textContent='שומר…';
-      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r)}).catch(()=>{btn.disabled=false;showSt(null)})});}
+      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r)}).catch(()=>{btn.disabled=false;showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
