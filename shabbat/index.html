@@ -2612,13 +2612,15 @@ const thuNow=()=>{try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Je
 const lang=()=>{try{return (typeof state!=='undefined'&&state&&state.lang&&state.lang!=='he')?'en':'he'}catch(e){return 'he'}};
 const T={he:{btn:"שאלה? צ'אט",title:'העוזר של כָּל טוּב',sub:'תפריט · קישור להזמנה · סטטוס',ph:'כתבו שאלה…',send:'שלח',
   hi:'שלום! 👋 אפשר לבקש תפריט למייל, קישור להזמנה, לבדוק סטטוס הזמנה או לשאול כל שאלה.',
-  chips:[['📧 תפריט למייל','email'],['🔗 קישור להזמנה','link'],['📦 סטטוס הזמנה','status'],['📍 כתובת ושעות','where'],['💬 וואטסאפ','wa']],
+  chips:[['📧 תפריט למייל','email'],['🔗 קישור להזמנה','link'],['📄 תפריט כתמונה / PDF','files'],['📦 סטטוס הזמנה','status'],['📍 כתובת ושעות','where'],['💬 וואטסאפ','wa']],
+  files:'📄 התפריט כתמונה וכקובץ PDF להדפסה – נפתח בכל מכשיר:',
   askEmail:'לאיזו כתובת מייל לשלוח את התפריט?',phEmail:'name@example.com',askOid:'מה מספר ההזמנה? (מופיע בסוף ההזמנה)',phOid:'מספר הזמנה',askPhone:'ומה הטלפון שהוזן בהזמנה?',phPhone:'05X-XXXXXXX',
   links:'הנה הקישורים להזמנה:',sh:'🍲 תפריט והזמנה לשבת',ev:'🎉 תפריט לאירועים ואזכרות',where:'📍 בן זכאי 3, טבריה (מול קבר הרמב"ם)\n☎️ '+PHONE,
   off:'כרגע אין לי חיבור לשרת. אפשר לכתוב לנו בוואטסאפ ונענה מהר:',err:'משהו השתבש. אפשר לכתוב לנו בוואטסאפ:',badEmail:'כתובת המייל לא נראית תקינה, נסו שוב.',wa:'💬 וואטסאפ '+PHONE},
  en:{btn:'Questions? Chat',title:'Kol Tov assistant',sub:'Menu · order link · status',ph:'Type a question…',send:'Send',
   hi:'Hi! 👋 I can email you the menu, send an order link, check an order status, or answer questions.',
-  chips:[['📧 Menu by email','email'],['🔗 Order link','link'],['📦 Order status','status'],['📍 Address','where'],['💬 WhatsApp','wa']],
+  chips:[['📧 Menu by email','email'],['🔗 Order link','link'],['📄 Menu as image / PDF','files'],['📦 Order status','status'],['📍 Address','where'],['💬 WhatsApp','wa']],
+  files:'📄 The menu as an image and a printable PDF:',
   askEmail:'Which email should I send the menu to?',phEmail:'name@example.com',askOid:'What is your order number?',phOid:'Order number',askPhone:'And the phone used in the order?',phPhone:'05X-XXXXXXX',
   links:'Order links:',sh:'🍲 Shabbat menu & order',ev:'🎉 Events & memorials menu',where:'📍 Ben Zakai 3, Tiberias (opposite the Rambam tomb)\n☎️ '+PHONE,
   off:"I can't reach the server right now. WhatsApp us and we'll reply quickly:",err:'Something went wrong. WhatsApp us:',badEmail:"That email doesn't look right, please try again.",wa:'💬 WhatsApp '+PHONE}};
@@ -2627,37 +2629,55 @@ let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
 const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
 const orderLinks=()=>{const he=lang()==='he',open=thuNow();const th={t:he?(open?'🌙 תפריט ליל שישי – פתוח עכשיו':'🌙 תפריט ליל שישי (חמישי 18:00–01:00)'):(open?'🌙 Thursday night menu – open now':'🌙 Thursday night menu (Thu 18:00–01:00)'),u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'||open?[th,...L]:[...L,th]};
+const FILES='https://yadledelivery-prog.github.io/KOLTUV/menus/';
+const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':'Shabbat menu',events:he?'תפריט אירועים':'Events menu',thursday:he?'תפריט ליל שישי':'Thursday night menu'};
+  const ks=PAGE==='event'?['events','shabbat','thursday']:PAGE==='thursday'?['thursday','shabbat','events']:['shabbat','events','thursday'];
+  return ks.flatMap(k=>[{t:'🖼️ '+N[k]+(he?' – תמונה':' – image'),u:FILES+k+'.png'},{t:'📄 '+N[k]+' – PDF',u:FILES+k+'.pdf'}])};
+/* ---- מצב מנהל: במכשיר שבו הוזן קוד המנהל (בדף אישור הזמנה או כאן) ---- */
+const KEY=()=>{try{return localStorage.getItem('bon_key')||''}catch(e){return ''}};
+let custView=false;const owner=()=>!!KEY()&&!custView;
+const OWN={chips:[['⏳ ממתינות','c:הזמנות ממתינות'],['📅 היום','c:הזמנות היום'],['📄 תפריטים','c:תפריט'],['🌙 ליל שישי','thu'],['⚙️ הגדרות','c:הגדרות'],['❓ פקודות','c:עזרה'],['👤 תצוגת לקוח','cust']]};
+function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render()}msg(r.text||'שגיאה','b',r.links||[])}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')})}
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
-  (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze/.test(l.u)?'_blank':'_self';a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
+  (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
-function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':'text';inp.focus()}
+function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}
 function api(o){o.lang=lang();o.page=PAGE;return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function call(o,fallbackMsg){if(!AGENT_API){msg(t('off'),'b',[waL(fallbackMsg)]);setMode(null);return}
   const ty=typing();api(o).then(r=>{ty.remove();msg(r.text||t('err'),'b',r.links||(r.ok?[]:[waL(fallbackMsg)]));
     setMode(r.need==='email'?'email':r.need==='status'?'oid':null)}).catch(()=>{ty.remove();msg(t('err'),'b',[waL(fallbackMsg)]);setMode(null)})}
-function chip(k){const c=T[lang()].chips.find(x=>x[1]===k);if(c)msg(c[0],'u');
+function chip(k){
+  if(/^c:/.test(k))return cmd(k.slice(2));
+  if(k==='thu'){msg('🌙 ליל שישי','u');return msg('מה לעשות עם תפריט ליל שישי?','b',[{t:'✅ לפתוח עכשיו',u:'cmd:פתח ליל שישי'},{t:'⛔ לסגור',u:'cmd:סגור ליל שישי'},{t:'🔄 אוטומטי (חמישי)',u:'cmd:ליל שישי אוטומטי'},{t:'🖼️ תמונה + PDF',u:'cmd:תפריט ליל שישי'}])}
+  if(k==='cust'){custView=true;render();return msg('תצוגת לקוח. כדי לחזור למצב מנהל כתבו: מנהל','b')}
+  const c=T[lang()].chips.find(x=>x[1]===k);if(c)msg(c[0],'u');
+  if(k==='files'){msg(t('files'),'b',fileLinks());setMode(null);return}
   if(k==='email'){msg(t('askEmail'));setMode('email')}
   else if(k==='link'){msg(t('links'),'b',orderLinks());setMode(null)}
   else if(k==='status'){msg(t('askOid'));setMode('oid')}
   else if(k==='where'){if(AGENT_API)call({action:'agentAsk',q:'כתובת ושעות פתיחה'},'שלום');else msg(t('where'),'b',[{t:'🧭 Waze',u:'https://waze.com/ul?q='+encodeURIComponent('בן זכאי 3 טבריה')}])}
   else if(k==='wa'){window.open(waL('שלום, יש לי שאלה').u,'_blank')}}
 function localAsk(q){
+  if(/מכשיר מוגן|טלפון כשר|לא נפתח|תמונה|pdf|להדפס|קובץ|image|print/i.test(q))return msg(t('files'),'b',fileLinks());
   if(/תפריט|menu/i.test(q)&&/מייל|mail/i.test(q)){msg(t('askEmail'));return setMode('email')}
   if(/סטטוס|status/i.test(q)){msg(t('askOid'));return setMode('oid')}
   if(/כתובת|איפה|address|where/i.test(q))return msg(t('where'));
   if(/קישור|לינק|להזמין|הזמנה|תפריט|link|order|menu/i.test(q))return msg(t('links'),'b',orderLinks());
   msg(t('off'),'b',[waL(q)])}
 $('ktaForm').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;inp.value='';
+  if(mode==='key'){setMode(null);msg('••••••','u');const ty=typing();api({action:'agentCmd',key:v,q:'עזרה'}).then(r=>{ty.remove();if(r.auth===false||!r.ok)return msg('קוד שגוי.','b');try{localStorage.setItem('bon_key',v)}catch(e){}custView=false;render();msg('✅ מצב מנהל פעיל במכשיר הזה.\n'+r.text,'b')}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')});return}
+  if(owner())return cmd(v);
+  if(/^\s*(מנהל|admin)\s*$/i.test(v)){msg(v,'u');if(KEY()){custView=false;render();return msg('✅ חזרה למצב מנהל.','b')}msg('הזן קוד מנהל:','b');return setMode('key')}
   msg(mode==='phone'?v.replace(/\d(?=\d{3})/g,'•'):v,'u');
   if(mode==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){msg(t('badEmail'));return}call({action:'agentMenu',email:v},'שלום, אשמח לקבל תפריט')}
   else if(mode==='oid'){pend.oid=v;msg(t('askPhone'));setMode('phone')}
   else if(mode==='phone'){call({action:'agentStatus',oid:pend.oid,phone:v},'שלום, אני רוצה לברר על הזמנה '+(pend.oid||''));pend={}}
   else if(AGENT_API)call({action:'agentAsk',q:v},v);else localAsk(v)});
-function render(){const L=T[lang()];$('ktaBtnT').textContent=L.btn;$('ktaTitle').textContent=L.title;$('ktaSub').textContent=L.sub;$('ktaSend').textContent=L.send;
+function render(){const L=T[lang()],O=owner();$('ktaBtnT').textContent=L.btn;$('ktaTitle').textContent=O?'🛠 סוכן – מצב מנהל':L.title;$('ktaSub').textContent=O?'פקודות: תפריטים · הזמנות · ליל שישי':L.sub;$('ktaSend').textContent=L.send;
   $('ktaPanel').style.direction=$('ktaIn').style.direction=lang()==='he'?'rtl':'ltr';
-  const c=$('ktaChips');c.innerHTML='';L.chips.forEach(([lab,k])=>{const b=document.createElement('button');b.type='button';b.textContent=lab;b.onclick=()=>chip(k);c.appendChild(b)});setMode(mode)}
-$('ktaBtn').onclick=()=>{render();$('ktaPanel').classList.add('open');$('ktaBtn').style.display='none';if(!opened){opened=true;msg(t('hi'))}setTimeout(()=>inp.focus(),50)};
+  const c=$('ktaChips');c.innerHTML='';(O?OWN.chips:L.chips).forEach(([lab,k])=>{const b=document.createElement('button');b.type='button';b.textContent=lab;b.onclick=()=>chip(k);c.appendChild(b)});setMode(mode)}
+$('ktaBtn').onclick=()=>{render();$('ktaPanel').classList.add('open');$('ktaBtn').style.display='none';if(!opened){opened=true;msg(owner()?'🛠 שלום דב! מה לעשות? אפשר לבחור למטה או לכתוב פקודה חופשית ("עזרה" לרשימה).':t('hi'))}setTimeout(()=>inp.focus(),50)};
 $('ktaX').onclick=()=>{$('ktaPanel').classList.remove('open');$('ktaBtn').style.display=''};
 if(/[#&]bon=/.test(location.hash))$('ktaBtn').style.display='none'; // לא בדף אימות הזמנה
 // מיקום מעל הפס התחתון של הדף (כפתור "המשך" וכו') – מחושב לפי הגובה האמיתי
