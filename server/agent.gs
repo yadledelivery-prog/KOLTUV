@@ -59,6 +59,8 @@ const KTA_SETTINGS = [
   ['קישור Waze', KTA_CFG.WAZE, 'WAZE', 'ניווט למעדנייה'],
   ['מודל Gemini', 'אוטומטי', 'AI_MODEL_SET', 'אוטומטי = הסוכן בוחר דגם זמין. אפשר לכתוב שם דגם, למשל gemini-3.8-flash'],
   ['צבע מנהל ביומן', '#FFD54F', 'OWNER_COLOR', 'הצבע של הפעולות שלך בלשונית "סוכן – יומן" (קוד צבע)'],
+  ['גיליון ייצור (קישור)', '', 'PROD_URL', 'קישור לתוכנית ניהול הייצור – משם הסוכן קורא מתכונים לחישובי הכנות'],
+  ['לשונית מתכונים בגיליון הייצור', 'אוטומטי', 'PROD_TAB', 'אוטומטי = כל לשונית ששמה מכיל "מתכונ". אפשר לכתוב שם מדויק'],
   ['מפתח Gemini (בינה מלאכותית)', '', 'GEMINI_KEY', 'חינם: aistudio.google.com ← Get API key. מפעיל הבנת משפטים חופשיים'],
   ['טלפון', KTA_CFG.PHONE, 'PHONE', ''],
   ['PDF תפריט שבת (מזהה ב-Drive)', '', 'MENU_PDF_SHABBAT', 'רשות: מצורף למייל התפריט'],
@@ -95,6 +97,8 @@ function kta_loadSettings_() {
   KTA_CFG.ADMIN_KEY = map.ADMIN_KEY || '';
   KTA_CFG.GEMINI_KEY = map.GEMINI_KEY || '';
   KTA_CFG.AI_MODEL_SET = map.AI_MODEL_SET || 'אוטומטי';
+  KTA_CFG.PROD_URL = map.PROD_URL || '';
+  KTA_CFG.PROD_TAB = map.PROD_TAB || 'אוטומטי';
   KTA_CFG.OWNER_COLOR = /^#[0-9a-f]{6}$/i.test(map.OWNER_COLOR || '') ? map.OWNER_COLOR : '#FFD54F';
   const T = KTA_CFG.THU, days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
   if (map.THU_MODE) T.mode = map.THU_MODE;
@@ -139,29 +143,30 @@ function kta_ensureSettingsTab_() {
   const names = sh.getRange(1, 1, sh.getLastRow(), 2).getDisplayValues();
   names.forEach((r, i) => { if (r[0] === 'צבע מנהל ביומן' && /^#[0-9a-f]{6}$/i.test(r[1])) sh.getRange(i + 1, 2).setBackground(r[1]); });
   CacheService.getScriptCache().remove('kta_settings');
-  kta_ensureRecipesTab_();
 }
 
-/* ---- לשונית "מתכונים לסוכן": יחסים מהמטבח שלך – הבסיס לחישובי הכנות ---- */
-const KTA_RECIPES_TAB = 'מתכונים לסוכן';
-function kta_ensureRecipesTab_() {
-  const ss = kta_ss_();
-  if (ss.getSheetByName(KTA_RECIPES_TAB)) return;
-  const sh = ss.insertSheet(KTA_RECIPES_TAB); sh.setRightToLeft(true);
-  sh.getRange(1, 1, 1, 6).setValues([['מנה', 'כמות מוכנה', 'חומר גלם', 'כמות חומר גלם', 'יחידה', 'הערות']]).setFontWeight('bold').setBackground('#075E54').setFontColor('#ffffff');
-  sh.getRange(2, 1, 4, 6).setValues([
-    ['אורז לבן', '1 ק"ג מבושל', 'אורז', '', 'ק"ג', 'דוגמה – למלא לפי המטבח שלך'],
-    ['אורז לבן', '1 ק"ג מבושל', 'מים', '', 'ליטר', ''],
-    ['אורז לבן', '1 ק"ג מבושל', 'שמן', '', 'מ"ל', ''],
-    ['אורז לבן', '1 ק"ג מבושל', 'מלח', '', 'גרם', '']]);
-  sh.setFrozenRows(1); sh.setColumnWidth(1, 160); sh.setColumnWidth(2, 120); sh.setColumnWidth(3, 140); sh.setColumnWidth(6, 260);
-}
-function kta_recipesText_() {
+/* ---- מתכונים: נקראים מתוכנית ניהול הייצור (גיליון נפרד בדרייב) ---- */
+function kta_recipesText_(withInfo) {
+  const url = String(KTA_CFG.PROD_URL || '').trim();
+  if (!url) return withInfo ? { text: '', info: 'לא הוגדר קישור לגיליון הייצור (שורה "גיליון ייצור (קישור)" בהגדרות).' } : '';
+  const c = CacheService.getScriptCache(), ck = 'kta_rec_' + Utilities.base64Encode(url + '|' + KTA_CFG.PROD_TAB).slice(0, 40);
+  const hit = c.get(ck);
+  if (hit && !withInfo) return hit;
   try {
-    const sh = kta_ss_().getSheetByName(KTA_RECIPES_TAB);
-    if (!sh || sh.getLastRow() < 2) return '';
-    return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues().filter(r => r[0] && r[3]).map(r => r[0] + ' (' + r[1] + '): ' + r[2] + ' ' + r[3] + ' ' + r[4] + (r[5] ? ' – ' + r[5] : '')).join('\n');
-  } catch (e) { return ''; }
+    const ss = /^https?:/.test(url) ? SpreadsheetApp.openByUrl(url) : SpreadsheetApp.openById(url);
+    const want = String(KTA_CFG.PROD_TAB || 'אוטומטי').trim();
+    const sheets = ss.getSheets();
+    const tabs = /אוטומטי|auto/i.test(want) ? sheets.filter(sh => /מתכונ|recipe/i.test(sh.getName())) : sheets.filter(sh => sh.getName() === want);
+    if (!tabs.length) { const info = 'בגיליון "' + ss.getName() + '" לא נמצאה לשונית מתכונים' + (/אוטומטי/.test(want) ? ' (שם שמכיל "מתכונ")' : ' בשם "' + want + '"') + '. לשוניות: ' + sheets.map(x => x.getName()).join(', '); return withInfo ? { text: '', info } : ''; }
+    let txt = '';
+    tabs.forEach(sh => {
+      txt += '### ' + sh.getName() + '\n';
+      sh.getDataRange().getDisplayValues().forEach(r => { const cells = r.map(x => String(x).trim()).filter(Boolean); if (cells.length) txt += cells.join(' | ') + '\n'; });
+    });
+    txt = txt.slice(0, 20000);
+    c.put(ck, txt.slice(0, 90000), 600);
+    return withInfo ? { text: txt, info: '🟢 נקרא מ"' + ss.getName() + '" · לשוניות: ' + tabs.map(x => x.getName()).join(', ') + ' · ' + txt.split('\n').length + ' שורות' } : txt;
+  } catch (e) { const info = '🔴 לא הצלחתי לפתוח את גיליון הייצור: ' + e.message; return withInfo ? { text: '', info } : ''; }
 }
 
 /* ------------------------- התקנה ------------------------- */
@@ -480,7 +485,8 @@ const KTA_HELP = [
   '• בדיקת gemini – האם הבינה המלאכותית מחוברת',
   '• הכנות לשישי / הכנות למחר – מה לבשל לפי ההזמנות שאושרו',
   '• נתח הזמנה W123456 – מה לבשל וכמה חומר גלם להזמנה',
-  '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי לשונית "מתכונים לסוכן")',
+  '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי המתכונים בגיליון הייצור)',
+  '• בדיקת מתכונים – מאיפה הסוכן קורא מתכונים',
   '• עדכן שעות חורף: א׳–ה׳ 8:00–20:00 · או שלח קישור Waze חדש',
   '💡 עם "מפתח Gemini" בלשונית הגדרות – אפשר לכתוב גם במשפטים חופשיים'
 ].join('\n');
@@ -520,8 +526,9 @@ function kta_ownerCmd_(q, ch, depth) {
     r = { ok: true, text: 'לחץ כדי לפתוח וואטסאפ עם ההודעה מוכנה:', links: [{ t: '💬 שליחה ל-' + ph.replace(/^972/, '0'), u: 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) }] };
   }
   else if (/^(נתח|ניתוח|מה לבשל ל|מה צריך ל)\s*(ה)?הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) r = kta_analyzeOrder_(t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1]);
+  else if (/^(בדיקת|בדוק)\s+מתכונים/.test(t)) r = { ok: true, text: kta_recipesText_(true).info };
   else if (/^(הכנות|רשימת הכנות|מה לבשל|מה מבשלים|תכנון בישול)/.test(t)) r = kta_prepList_(t);
-  else if (/^מטבח\s+/.test(t) || /כמה\s+(אורז|שמן|מלח|מים|קמח|ביצים|בשר|עוף|תפו|סוכר)|חומר(י)? גלם|לקנות לשבת|מה (צריך|לקנות)/.test(t)) r = kta_kitchenAI_(t.replace(/^מטבח\s+/, ''));
+  else if (/^מטבח\s+/.test(t) || /כמה\s+(אורז|שמן|מלח|מים|קמח|ביצים|בשר|עוף|תפו|סוכר)|^כמה\s+.{2,40}(צריך|דרוש|ל-?\s*\d)|חומר(י)? גלם|לקנות לשבת|מה (צריך|לקנות)|מתכון|מתכונים של/.test(t)) r = kta_kitchenAI_(t.replace(/^מטבח\s+/, ''));
   else if (kta_searchTerm_(t)) r = kta_searchOrders_(kta_searchTerm_(t));
   else if (/הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) {
     const id = t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1];
@@ -616,16 +623,17 @@ function kta_searchOrders_(term) {
            links: top.slice(0, 5).filter(o => o['קישור אימות']).map(o => ({ t: '🧾 ' + o['מס׳ הזמנה'] + ' · ' + o['מועד'], u: o['קישור אימות'] })) };
 }
 
-/* ---- ניתוח מטבח (Gemini + לשונית "מתכונים לסוכן") ---- */
+/* ---- ניתוח מטבח (Gemini + מתכונים מתוכנית ניהול הייצור) ---- */
 const KTA_KITCHEN_SYS = [
   'אתה מנהל המטבח של מעדניית כל טוב בטבריה (אוכל לשבת ולאירועים). ענה בעברית, קצר, ברשימות ברורות לטבח.',
-  'כשיש מתכון בלשונית המתכונים – חשב לפיו בדיוק (הכפלה יחסית). כשאין – תן הערכה מקצועית מקובלת וסמן אותה במפורש "(הערכה – לא מהמתכונים שלך)".',
+  'כשיש מתכון בגיליון הייצור – חשב לפיו בדיוק (הכפלה יחסית; שים לב לאחוזים, גודל קופסה ואחוז פחת אם מופיעים). כשאין – תן הערכה מקצועית מקובלת וסמן אותה במפורש "(הערכה – לא מהמתכונים שלך)".',
   'עגל למספרים נוחים למטבח. אל תמציא הזמנות. הוסף בסוף שורה: "⚠️ חסר במתכונים: …" אם חסרים נתונים חשובים.'
 ].join('\n');
 function kta_kitchenAI_(q, ordersText) {
   if (!kta_aiKey_()) return { ok: true, text: 'לניתוח מטבח צריך את Gemini מחובר (שורה "מפתח Gemini" בהגדרות).' };
+  kta_loadSettings_();
   const rec = kta_recipesText_();
-  const ctx = 'מתכונים (לשונית "מתכונים לסוכן"):\n' + (rec || '— אין עדיין מתכונים ממולאים —') + (ordersText ? '\n\nהזמנות:\n' + ordersText : '');
+  const ctx = 'מתכונים (מתוכנית ניהול הייצור):\n' + (rec || '— אין עדיין מתכונים בגיליון הייצור —') + (ordersText ? '\n\nהזמנות:\n' + ordersText : '');
   const a = kta_gemini_(KTA_KITCHEN_SYS, ctx + '\n\nהשאלה: ' + q, false, 2048);
   return { ok: true, text: a ? '👨‍🍳 ' + a.slice(0, 3000) : '⚠️ Gemini לא ענה: ' + KTA_AI_ERR };
 }
