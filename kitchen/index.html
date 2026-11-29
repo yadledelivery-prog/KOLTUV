@@ -103,7 +103,7 @@ function renderTicket(o) {
           f.remove(); resolve(html); return;
         }
       } catch (e) { }
-      if (tries > 60) { clearInterval(iv); f.remove(); reject(new Error('לא נטען')); }
+      if (tries > 240) { clearInterval(iv); f.remove(); reject(new Error('דף ההזמנה לא נטען תוך 60 שניות')); }
     }, 250);
   });
 }
