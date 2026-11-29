@@ -2493,7 +2493,7 @@ function showBon(d){
     if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
     document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').focus();return}
       btn.disabled=true;$b('srvStatus').textContent='שומר…';
-      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r)}).catch(()=>{btn.disabled=false;showSt(null)})});}
+      apiCall({action:'status',id:d.oid,key:k,status:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r);if(r&&r.ok&&btn.dataset.pr){let n=0;clearInterval(window.__stIv);window.__stIv=setInterval(()=>{if(++n>18){clearInterval(window.__stIv);$b('srvStatus').innerHTML+='<br>⚠ עדיין לא הודפס – בדקו שחלון מדפסת המטבח פתוח במחשב הקופה';return}apiCall({action:'get',id:d.oid,key:k}).then(x=>{showSt(x);if(x&&x.printed){clearInterval(window.__stIv);$b('srvStatus').innerHTML+=' ✅'}}).catch(()=>{})},10000)}}).catch(()=>{btn.disabled=false;showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
