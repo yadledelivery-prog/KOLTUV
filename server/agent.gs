@@ -451,6 +451,7 @@ const KTA_HELP = [
   '• שלח תפריט ליל שישי ל-0521234567 – קישור וואטסאפ מוכן לשליחה',
   '• הזמנות ממתינות / הזמנות היום',
   '• הזמנה W123456 – פרטי הזמנה',
+  '• ההזמנה של כהן / הזמנות של 0521234567 – חיפוש לפי שם או טלפון',
   '• פתח ליל שישי / סגור ליל שישי / ליל שישי אוטומטי',
   '• הגדרות – מה מוגדר עכשיו',
   '• בדיקת gemini – האם הבינה המלאכותית מחוברת',
@@ -492,6 +493,7 @@ function kta_ownerCmd_(q, ch, depth) {
       '\n\nלהזמנה אונליין: ' + (page === 'event' ? KTA_CFG.EVENT_URL : page === 'thursday' ? KTA_CFG.THU_URL : KTA_CFG.SHABBAT_URL);
     r = { ok: true, text: 'לחץ כדי לפתוח וואטסאפ עם ההודעה מוכנה:', links: [{ t: '💬 שליחה ל-' + ph.replace(/^972/, '0'), u: 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) }] };
   }
+  else if (kta_searchTerm_(t)) r = kta_searchOrders_(kta_searchTerm_(t));
   else if (/הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) {
     const id = t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1];
     const o = kta_orders_().find(x => String(x['מס׳ הזמנה']).toLowerCase() === id.toLowerCase());
@@ -547,8 +549,9 @@ function kta_ownerAI_(t, ch) {
   const sys = [
     'אתה הסוכן התפעולי של מעדניית כל טוב. המנהל (דב) כותב לך הודעה חופשית. תרגם אותה לפעולה אחת.',
     'החזר JSON בלבד: {"cmd": string|null, "set": {"name": string, "value": string}|null, "reply": string}',
-    'cmd – אחת מהפקודות האלה בדיוק (מלא את החלקים בסוגריים): "עזרה", "הגדרות", "הזמנות ממתינות", "הזמנות היום", "הזמנה <מספר>", "פתח ליל שישי", "סגור ליל שישי", "ליל שישי אוטומטי", "תפריט <שבת|אירועים|ליל שישי>", "שלח תפריט <שבת|אירועים|ליל שישי> ל-<מייל או טלפון>".',
+    'cmd – אחת מהפקודות האלה בדיוק (מלא את החלקים בסוגריים): "עזרה", "הגדרות", "הזמנות ממתינות", "הזמנות היום", "הזמנה <מספר>", "חפש הזמנה <שם או טלפון>", "פתח ליל שישי", "סגור ליל שישי", "ליל שישי אוטומטי", "תפריט <שבת|אירועים|ליל שישי>", "שלח תפריט <שבת|אירועים|ליל שישי> ל-<מייל או טלפון>".',
     'set – לעדכון הגדרה. name חייב להיות בדיוק אחד מאלה: ' + names.join(' | ') + '.',
+    'שאלה על הזמנה של אדם מסוים (לפי שם או טלפון) → cmd "חפש הזמנה <השם או הטלפון>".',
     'reply – משפט קצר בעברית למנהל. אם לא ברור מה הוא רוצה – cmd ו-set הם null, ו-reply שואל שאלת הבהרה קצרה.',
     'ערכים נוכחיים: שעות חורף=' + (KTA_CFG.HOURS || '') + '; משלוחים=' + (KTA_CFG.DELIVERY || '') + '; Waze=' + KTA_CFG.WAZE
   ].join('\n');
@@ -559,6 +562,28 @@ function kta_ownerAI_(t, ch) {
   if (j.set && j.set.name) { const r = kta_applySetting_(j.set.name, j.set.value); return r; }
   if (j.cmd) { const r = kta_ownerCmd_(j.cmd, ch, 1); r.text = (j.reply ? j.reply + '\n' : '') + r.text; return r; }
   return { ok: true, text: j.reply || 'לא הבנתי. כתוב "עזרה".' };
+}
+
+/* ---- חיפוש הזמנות לפי שם / טלפון ---- */
+function kta_searchTerm_(t) {
+  const ph = t.replace(/[-\s]/g, '').match(/(?:\+?972|0)5\d{8}/);
+  if (ph && /הזמנ|הזמין|הזמינה|לקוח|מה עם|חפש/.test(t)) return ph[0];
+  if (/(הזה|הזאת|ההוא|ההיא|שהזמין|שהזמינה)/.test(t)) return null;   // ניסוח עמום – ל-Gemini
+  const m = t.match(/(?:חפש(?:\s+הזמנה)?|(?:ה)?הזמנ(?:ה|ות)\s+(?:של|ל|עבור)|מה\s+(?:הזמין|הזמינה|הזמינו)|מה\s+עם\s+(?:ה)?הזמנה\s+של)\s+(.{2,40}?)\s*[?.!]*$/);
+  return m && !/^(ממתינ|היום|אושר)/.test(m[1]) ? m[1].replace(/^(ה|את\s+)/, '').trim() : null;
+}
+function kta_searchOrders_(term) {
+  const all = kta_orders_(), dig = kta_digits_(term), words = term.split(/\s+/).filter(w => w.length > 1);
+  const hit = all.filter(o => {
+    if (dig.length >= 9) return kta_digits_(o['טלפון']).slice(-9) === dig.slice(-9);
+    const n = String(o['שם'] || '');
+    return words.every(w => n.indexOf(w) > -1);
+  }).reverse();
+  if (!hit.length) return { ok: true, text: '🔍 לא נמצאה הזמנה עבור "' + term + '".' };
+  if (hit.length === 1) { const o = hit[0]; return { ok: true, text: kta_orderLine_(o, true), links: o['קישור אימות'] ? [{ t: '🧾 פתיחת ההזמנה', u: o['קישור אימות'] }] : [] }; }
+  const top = hit.slice(0, 8);
+  return { ok: true, text: '🔍 ' + hit.length + ' הזמנות עבור "' + term + '" (החדשות קודם):\n' + top.map(o => kta_orderLine_(o)).join('\n') + '\n\nלפרטים מלאים: "הזמנה <מספר>"',
+           links: top.slice(0, 5).filter(o => o['קישור אימות']).map(o => ({ t: '🧾 ' + o['מס׳ הזמנה'] + ' · ' + o['מועד'], u: o['קישור אימות'] })) };
 }
 
 function kta_orders_() {
