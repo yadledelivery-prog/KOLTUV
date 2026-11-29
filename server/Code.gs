@@ -15,10 +15,11 @@ const ADMIN_KEY   = 'CHANGE-ME';            // קוד מנהל גיבוי. הק�
 const NOTIFY_EMAIL = 'kt0525716969@gmail.com'; // לאן נשלחות התראות על הזמנות
 const SITE        = 'https://yadledelivery-prog.github.io/KOLTUV/';
 const SHEET_NAME  = 'הזמנות';
-const STATUSES    = ['ממתין', 'אושר', 'שולם', 'נאסף', 'בוטל'];
+const STATUSES    = ['ממתין', 'אושר', 'שולם חלקית', 'שולם', 'נאסף', 'בוטל'];
+const PAYVIA      = ['ביט', 'פייבוקס', 'העברה בנקאית', 'אשראי', 'מזומן', 'אחר'];
 
 const COLS = ['מס׳ הזמנה', 'התקבלה', 'סוג', 'שם', 'טלפון', 'מועד', 'סה"כ באתר', 'סה"כ מאומת',
-              'סטטוס', 'אושר', 'שולם', 'הודפס', 'הערות מנהל', 'קישור אימות', 'פרטי ההזמנה', 'קוד', 'payload', 'מדפסת'];
+              'סטטוס', 'אושר', 'שולם', 'הודפס', 'הערות מנהל', 'קישור אימות', 'פרטי ההזמנה', 'קוד', 'payload', 'מדפסת', 'סכום ששולם', 'תשלומים'];
 const PRINTERS    = ['קופה', 'A4'];
 const C = Object.fromEntries(COLS.map((c, i) => [c, i + 1]));
 
@@ -39,7 +40,7 @@ function setup() {
   const col = String.fromCharCode(64 + C['סטטוס']);
   const mk = (txt, color) => SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied(`=$${col}2="${txt}"`).setBackground(color).setRanges([r]).build();
-  sh.setConditionalFormatRules([mk('ממתין', '#fff4d6'), mk('אושר', '#e3f2fd'), mk('שולם', '#e6f4ea'),
+  sh.setConditionalFormatRules([mk('ממתין', '#fff4d6'), mk('אושר', '#e3f2fd'), mk('שולם', '#e6f4ea'), mk('שולם חלקית', '#fff0e0'),
                                 mk('נאסף', '#eeeeee'), mk('בוטל', '#fde7e9')]);
   MailApp.getRemainingDailyQuota(); // מבקש הרשאת מייל כבר עכשיו
   Logger.log('מוכן. עכשיו: פריסה ← אפליקציית אינטרנט');
@@ -92,10 +93,29 @@ function doPost(e) {
       // בחירת מדפסת = שליחה להדפסה (גם הדפסה חוזרת)
       if (PRINTERS.indexOf(o.printer) >= 0) { sh.getRange(row, C['מדפסת']).setValue(o.printer); sh.getRange(row, C['הודפס']).setValue(''); }
     }
+    if (o.action === 'pay') {
+      const amt = Math.round(Number(o.amount) * 100) / 100;
+      if (!(amt > 0)) return out_({ ok: false, error: 'סכום לא תקין' });
+      const via = PAYVIA.indexOf(o.via) >= 0 ? o.via : 'אחר';
+      const paid = Number(sh.getRange(row, C['סכום ששולם']).getValue() || 0) + amt;
+      sh.getRange(row, C['סכום ששולם']).setValue(paid);
+      const log = String(sh.getRange(row, C['תשלומים']).getValue() || '');
+      sh.getRange(row, C['תשלומים']).setValue((log ? log + '\n' : '') + now_() + ' · ' + amt + ' ₪ · ' + via + (o.note ? ' · ' + clip_(o.note, 80) : ''));
+      if (o.verified != null && o.verified !== '') sh.getRange(row, C['סה"כ מאומת']).setValue(Number(o.verified));
+      const total = Number(sh.getRange(row, C['סה"כ מאומת']).getValue() || sh.getRange(row, C['סה"כ באתר']).getValue() || 0);
+      const cur = sh.getRange(row, C['סטטוס']).getValue();
+      if (cur !== 'נאסף' && cur !== 'בוטל') {
+        const st = total && paid >= total ? 'שולם' : 'שולם חלקית';
+        sh.getRange(row, C['סטטוס']).setValue(st);
+        if (st === 'שולם') sh.getRange(row, C['שולם']).setValue(now_());
+        if (!sh.getRange(row, C['אושר']).getValue()) sh.getRange(row, C['אושר']).setValue(now_());
+      }
+    }
     if (o.action === 'printed') sh.getRange(row, C['הודפס']).setValue(now_());
     const v = sh.getRange(row, 1, 1, COLS.length).getValues()[0];
     return out_({ ok: true, id: v[0], status: v[C['סטטוס'] - 1], printed: v[C['הודפס'] - 1] ? String(v[C['הודפס'] - 1]) : '',
-                  printer: String(v[C['מדפסת'] - 1] || '') });
+                  printer: String(v[C['מדפסת'] - 1] || ''), paid: Number(v[C['סכום ששולם'] - 1] || 0),
+                  total: Number(v[C['סה"כ מאומת'] - 1] || v[C['סה"כ באתר'] - 1] || 0), payments: String(v[C['תשלומים'] - 1] || '') });
   } finally { lock.releaseLock(); }
 }
 
@@ -140,7 +160,7 @@ function notify_(id, row, link) {
 function pending_(sh, o) {
   const last = sh.getLastRow();
   if (last < 2) return { ok: true, orders: [] };
-  const when = o.when === 'paid' ? ['שולם'] : ['אושר', 'שולם'];
+  const when = o.when === 'paid' ? ['שולם'] : ['אושר', 'שולם חלקית', 'שולם'];
   const vals = sh.getRange(2, 1, last - 1, COLS.length).getValues();
   const orders = [];
   vals.forEach(v => {

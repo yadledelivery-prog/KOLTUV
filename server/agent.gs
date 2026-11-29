@@ -645,7 +645,7 @@ function kta_analyzeOrder_(id) {
   return r;
 }
 function kta_prepList_(t) {
-  const all = kta_orders_().filter(o => ['אושר', 'שולם', 'ממתין'].indexOf(o['סטטוס']) > -1);
+  const all = kta_orders_().filter(o => ['אושר', 'שולם חלקית', 'שולם', 'ממתין'].indexOf(o['סטטוס']) > -1);
   const days = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
   const now = new Date(), wd = Number(Utilities.formatDate(now, 'Asia/Jerusalem', 'u')) % 7;
   let target = Object.keys(days).find(d => t.indexOf(d) > -1);
@@ -720,6 +720,7 @@ function kta_statusText_(r) {
   const M = {
     'ממתין': 'התקבלה וממתינה לאישור טלפוני שלנו. נחזור אליכם בהקדם.',
     'אושר': 'אושרה ✓ אם טרם שילמתם – ההזמנה תיכנס להכנה לאחר התשלום.',
+    'שולם חלקית': 'אושרה ✓ התקבלה מקדמה, ההזמנה בהכנה. היתרה תשולם באיסוף.',
     'שולם': 'שולמה ונמצאת בהכנה ✓',
     'נאסף': 'נאספה. בתאבון! 🍲',
     'בוטל': 'בוטלה. לבירור: ' + KTA_CFG.PHONE

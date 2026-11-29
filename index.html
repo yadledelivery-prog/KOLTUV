@@ -519,7 +519,12 @@ function showBon(d){
       <input id="srvKey" type="password" inputmode="numeric" placeholder="קוד מנהל (פעם אחת במכשיר הזה)" style="font:inherit;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;width:100%;box-sizing:border-box;margin:6px 0">
       <div class="sub" style="font-weight:700;color:#333">אישור ושליחה להדפסה (אפשר ללחוץ שוב להדפסה חוזרת):</div>
       <div class="bon-row"><button class="p" data-st="אושר" data-pr="קופה">🧾 הדפס בקופה</button><button class="p" data-st="אושר" data-pr="A4">📄 הדפס ב-A4</button></div>
-      <div class="bon-row"><button class="s" data-st="שולם">💳 סמן שולם</button><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
+      <div class="sub" style="font-weight:700;color:#333;margin-top:10px">רישום תשלום:</div>
+      <div class="bon-row"><input id="payAmt" type="number" inputmode="decimal" placeholder="סכום ₪" style="font:inherit;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;width:110px">
+        <select id="payVia" class="s">${['ביט','פייבוקס','העברה בנקאית','אשראי','מזומן','אחר'].map(x=>`<option>${x}</option>`).join('')}</select>
+        <button class="p" id="payBtn">💳 רשום תשלום</button></div>
+      <div id="payLog" class="sub" style="white-space:pre-line"></div>
+      <div class="bon-row"><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
     <pre>${bonEsc(d.priced)}</pre>
     <details class="bon-manual" ${d.oid&&ORDER_API?'':'open'} style="margin-top:14px"><summary style="font-weight:700;cursor:pointer;color:#888">הדפסה ידנית ממכשיר זה בלבד (לא שולח לקופה)</summary>
     <div class="bon-checks">
@@ -553,11 +558,17 @@ function showBon(d){
   $b('bonK').onclick=()=>doPrint(kitchenHtml(status()));
   if(d.oid&&ORDER_API){const key=()=>{const v=$b('srvKey').value.trim();if(v)bonStore('key',v);return v||bonStore('key')||''};
     if(bonStore('key'))$b('srvKey').style.display='none';
-    const showSt=r=>{if(r&&r.ok)window.__curSt=r.status;$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
+    $b('payBtn').onclick=()=>{const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
+      const amt=parseFloat($b('payAmt').value);if(!(amt>0)){$b('payAmt').focus();return}
+      $b('payBtn').disabled=true;$b('srvStatus').textContent='שומר תשלום…';
+      apiCall({action:'pay',id:d.oid,key:k,amount:amt,via:$b('payVia').value,verified:d.totalNum}).then(r=>{$b('payBtn').disabled=false;$b('payAmt').value='';showSt(r)}).catch(()=>{$b('payBtn').disabled=false;showSt(null)})};
+    const showSt=r=>{if(r&&r.ok){window.__curSt=r.status;const tot=r.total||d.totalNum||0,pd=r.paid||0;
+      if(pd>0)$b('payLog').textContent=`שולם ${pd} ₪ מתוך ${tot} ₪ · יתרה ${Math.max(0,tot-pd)} ₪`+(r.payments?'\n'+r.payments:'');
+      if(!$b('payAmt').value&&tot)$b('payAmt').value=Math.max(0,tot-pd)||'';}$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
     if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
     document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
       btn.disabled=true;$b('srvStatus').textContent='שומר…';
-      apiCall({action:'status',id:d.oid,key:k,status:(btn.dataset.pr&&['שולם','נאסף'].includes(window.__curSt))?window.__curSt:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r);if(r&&r.ok&&btn.dataset.pr){let n=0;clearInterval(window.__stIv);window.__stIv=setInterval(()=>{if(++n>18){clearInterval(window.__stIv);$b('srvStatus').innerHTML+='<br>⚠ עדיין לא הודפס – בדקו שחלון מדפסת המטבח פתוח במחשב הקופה';return}apiCall({action:'get',id:d.oid,key:k}).then(x=>{showSt(x);if(x&&x.printed){clearInterval(window.__stIv);$b('srvStatus').innerHTML+=' ✅'}}).catch(()=>{})},10000)}}).catch(()=>{btn.disabled=false;showSt(null)})});}
+      apiCall({action:'status',id:d.oid,key:k,status:(btn.dataset.pr&&['שולם','שולם חלקית','נאסף'].includes(window.__curSt))?window.__curSt:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r);if(r&&r.ok&&btn.dataset.pr){let n=0;clearInterval(window.__stIv);window.__stIv=setInterval(()=>{if(++n>18){clearInterval(window.__stIv);$b('srvStatus').innerHTML+='<br>⚠ עדיין לא הודפס – בדקו שחלון מדפסת המטבח פתוח במחשב הקופה';return}apiCall({action:'get',id:d.oid,key:k}).then(x=>{showSt(x);if(x&&x.printed){clearInterval(window.__stIv);$b('srvStatus').innerHTML+=' ✅'}}).catch(()=>{})},10000)}}).catch(()=>{btn.disabled=false;showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
