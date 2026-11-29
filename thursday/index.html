@@ -519,7 +519,7 @@ const $=id=>document.getElementById(id),log=$('ktaLog'),inp=$('ktaIn');
 let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
 const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
-const orderLinks=()=>{const th={t:lang()==='he'?"🌙 תפריט ליל שישי (צ'ולנט, קוגלים, משלוחים)":'🌙 Thursday night menu',u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'?[th,...L]:thuNow()?[...L,th]:L};
+const orderLinks=()=>{const he=lang()==='he',open=thuNow();const th={t:he?(open?'🌙 תפריט ליל שישי – פתוח עכשיו':'🌙 תפריט ליל שישי (חמישי 18:00–01:00)'):(open?'🌙 Thursday night menu – open now':'🌙 Thursday night menu (Thu 18:00–01:00)'),u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'||open?[th,...L]:[...L,th]};
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze/.test(l.u)?'_blank':'_self';a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
