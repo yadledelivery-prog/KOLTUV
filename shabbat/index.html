@@ -2646,7 +2646,8 @@ function msg(text,who,links){const d=document.createElement('div');d.className='
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}
-function api(o){o.lang=lang();o.page=PAGE;return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
+const VID=(()=>{try{let v=localStorage.getItem('kta_vid');if(!v){v=Math.random().toString(36).slice(2,10);localStorage.setItem('kta_vid',v)}return v}catch(e){return ''}})();
+function api(o){o.lang=lang();o.page=PAGE;o.vid=VID;return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function call(o,fallbackMsg){if(!AGENT_API){msg(t('off'),'b',[waL(fallbackMsg)]);setMode(null);return}
   const ty=typing();api(o).then(r=>{ty.remove();msg(r.text||t('err'),'b',r.links||(r.ok?[]:[waL(fallbackMsg)]));
     setMode(r.need==='email'?'email':r.need==='status'?'oid':null)}).catch(()=>{ty.remove();msg(t('err'),'b',[waL(fallbackMsg)]);setMode(null)})}
