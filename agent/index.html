@@ -107,7 +107,7 @@ function chip(k){
   if(k==='email'){msg(t('askEmail'));setMode('email')}
   else if(k==='link'){msg(t('links'),'b',orderLinks());setMode(null)}
   else if(k==='status'){msg(t('askOid'));setMode('oid')}
-  else if(k==='where'){if(AGENT_API)call({action:'agentAsk',q:'כתובת ושעות פתיחה'},'שלום');else msg(t('where'),'b',[{t:'🧭 Waze',u:'https://waze.com/ul?q='+encodeURIComponent('בן זכאי 3 טבריה')}])}
+  else if(k==='where'){if(AGENT_API)call({action:'agentAsk',q:'כתובת ושעות פתיחה'},'שלום');else msg(t('where'),'b',[{t:'🧭 ניווט ב-Waze',u:'https://waze.com/ul/hsvc689hx7'}])}
   else if(k==='wa'){window.open(waL('שלום, יש לי שאלה').u,'_blank')}}
 function localAsk(q){
   if(/מכשיר מוגן|טלפון כשר|לא נפתח|תמונה|pdf|להדפס|קובץ|image|print/i.test(q))return msg(t('files'),'b',fileLinks());
