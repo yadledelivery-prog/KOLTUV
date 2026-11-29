@@ -139,6 +139,29 @@ function kta_ensureSettingsTab_() {
   const names = sh.getRange(1, 1, sh.getLastRow(), 2).getDisplayValues();
   names.forEach((r, i) => { if (r[0] === 'צבע מנהל ביומן' && /^#[0-9a-f]{6}$/i.test(r[1])) sh.getRange(i + 1, 2).setBackground(r[1]); });
   CacheService.getScriptCache().remove('kta_settings');
+  kta_ensureRecipesTab_();
+}
+
+/* ---- לשונית "מתכונים לסוכן": יחסים מהמטבח שלך – הבסיס לחישובי הכנות ---- */
+const KTA_RECIPES_TAB = 'מתכונים לסוכן';
+function kta_ensureRecipesTab_() {
+  const ss = kta_ss_();
+  if (ss.getSheetByName(KTA_RECIPES_TAB)) return;
+  const sh = ss.insertSheet(KTA_RECIPES_TAB); sh.setRightToLeft(true);
+  sh.getRange(1, 1, 1, 6).setValues([['מנה', 'כמות מוכנה', 'חומר גלם', 'כמות חומר גלם', 'יחידה', 'הערות']]).setFontWeight('bold').setBackground('#075E54').setFontColor('#ffffff');
+  sh.getRange(2, 1, 4, 6).setValues([
+    ['אורז לבן', '1 ק"ג מבושל', 'אורז', '', 'ק"ג', 'דוגמה – למלא לפי המטבח שלך'],
+    ['אורז לבן', '1 ק"ג מבושל', 'מים', '', 'ליטר', ''],
+    ['אורז לבן', '1 ק"ג מבושל', 'שמן', '', 'מ"ל', ''],
+    ['אורז לבן', '1 ק"ג מבושל', 'מלח', '', 'גרם', '']]);
+  sh.setFrozenRows(1); sh.setColumnWidth(1, 160); sh.setColumnWidth(2, 120); sh.setColumnWidth(3, 140); sh.setColumnWidth(6, 260);
+}
+function kta_recipesText_() {
+  try {
+    const sh = kta_ss_().getSheetByName(KTA_RECIPES_TAB);
+    if (!sh || sh.getLastRow() < 2) return '';
+    return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues().filter(r => r[0] && r[3]).map(r => r[0] + ' (' + r[1] + '): ' + r[2] + ' ' + r[3] + ' ' + r[4] + (r[5] ? ' – ' + r[5] : '')).join('\n');
+  } catch (e) { return ''; }
 }
 
 /* ------------------------- התקנה ------------------------- */
@@ -455,6 +478,9 @@ const KTA_HELP = [
   '• פתח ליל שישי / סגור ליל שישי / ליל שישי אוטומטי',
   '• הגדרות – מה מוגדר עכשיו',
   '• בדיקת gemini – האם הבינה המלאכותית מחוברת',
+  '• הכנות לשישי / הכנות למחר – מה לבשל לפי ההזמנות שאושרו',
+  '• נתח הזמנה W123456 – מה לבשל וכמה חומר גלם להזמנה',
+  '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי לשונית "מתכונים לסוכן")',
   '• עדכן שעות חורף: א׳–ה׳ 8:00–20:00 · או שלח קישור Waze חדש',
   '💡 עם "מפתח Gemini" בלשונית הגדרות – אפשר לכתוב גם במשפטים חופשיים'
 ].join('\n');
@@ -493,6 +519,9 @@ function kta_ownerCmd_(q, ch, depth) {
       '\n\nלהזמנה אונליין: ' + (page === 'event' ? KTA_CFG.EVENT_URL : page === 'thursday' ? KTA_CFG.THU_URL : KTA_CFG.SHABBAT_URL);
     r = { ok: true, text: 'לחץ כדי לפתוח וואטסאפ עם ההודעה מוכנה:', links: [{ t: '💬 שליחה ל-' + ph.replace(/^972/, '0'), u: 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) }] };
   }
+  else if (/^(נתח|ניתוח|מה לבשל ל|מה צריך ל)\s*(ה)?הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) r = kta_analyzeOrder_(t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1]);
+  else if (/^(הכנות|רשימת הכנות|מה לבשל|מה מבשלים|תכנון בישול)/.test(t)) r = kta_prepList_(t);
+  else if (/^מטבח\s+/.test(t) || /כמה\s+(אורז|שמן|מלח|מים|קמח|ביצים|בשר|עוף|תפו|סוכר)|חומר(י)? גלם|לקנות לשבת|מה (צריך|לקנות)/.test(t)) r = kta_kitchenAI_(t.replace(/^מטבח\s+/, ''));
   else if (kta_searchTerm_(t)) r = kta_searchOrders_(kta_searchTerm_(t));
   else if (/הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) {
     const id = t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1];
@@ -549,9 +578,10 @@ function kta_ownerAI_(t, ch) {
   const sys = [
     'אתה הסוכן התפעולי של מעדניית כל טוב. המנהל (דב) כותב לך הודעה חופשית. תרגם אותה לפעולה אחת.',
     'החזר JSON בלבד: {"cmd": string|null, "set": {"name": string, "value": string}|null, "reply": string}',
-    'cmd – אחת מהפקודות האלה בדיוק (מלא את החלקים בסוגריים): "עזרה", "הגדרות", "הזמנות ממתינות", "הזמנות היום", "הזמנה <מספר>", "חפש הזמנה <שם או טלפון>", "פתח ליל שישי", "סגור ליל שישי", "ליל שישי אוטומטי", "תפריט <שבת|אירועים|ליל שישי>", "שלח תפריט <שבת|אירועים|ליל שישי> ל-<מייל או טלפון>".',
+    'cmd – אחת מהפקודות האלה בדיוק (מלא את החלקים בסוגריים): "עזרה", "הגדרות", "הזמנות ממתינות", "הזמנות היום", "הזמנה <מספר>", "חפש הזמנה <שם או טלפון>", "נתח הזמנה <מספר>", "הכנות <היום|מחר|חמישי|שישי|תאריך>", "מטבח <השאלה המקורית>", "פתח ליל שישי", "סגור ליל שישי", "ליל שישי אוטומטי", "תפריט <שבת|אירועים|ליל שישי>", "שלח תפריט <שבת|אירועים|ליל שישי> ל-<מייל או טלפון>".',
     'set – לעדכון הגדרה. name חייב להיות בדיוק אחד מאלה: ' + names.join(' | ') + '.',
     'שאלה על הזמנה של אדם מסוים (לפי שם או טלפון) → cmd "חפש הזמנה <השם או הטלפון>".',
+    'שאלת בישול/כמויות/חומרי גלם ("כמה אורז ל-1 ק\"ג", "מה צריך לקנות") → cmd "מטבח <השאלה>". מה לבשל ליום מסוים → "הכנות <יום>".',
     'reply – משפט קצר בעברית למנהל. אם לא ברור מה הוא רוצה – cmd ו-set הם null, ו-reply שואל שאלת הבהרה קצרה.',
     'ערכים נוכחיים: שעות חורף=' + (KTA_CFG.HOURS || '') + '; משלוחים=' + (KTA_CFG.DELIVERY || '') + '; Waze=' + KTA_CFG.WAZE
   ].join('\n');
@@ -584,6 +614,41 @@ function kta_searchOrders_(term) {
   const top = hit.slice(0, 8);
   return { ok: true, text: '🔍 ' + hit.length + ' הזמנות עבור "' + term + '" (החדשות קודם):\n' + top.map(o => kta_orderLine_(o)).join('\n') + '\n\nלפרטים מלאים: "הזמנה <מספר>"',
            links: top.slice(0, 5).filter(o => o['קישור אימות']).map(o => ({ t: '🧾 ' + o['מס׳ הזמנה'] + ' · ' + o['מועד'], u: o['קישור אימות'] })) };
+}
+
+/* ---- ניתוח מטבח (Gemini + לשונית "מתכונים לסוכן") ---- */
+const KTA_KITCHEN_SYS = [
+  'אתה מנהל המטבח של מעדניית כל טוב בטבריה (אוכל לשבת ולאירועים). ענה בעברית, קצר, ברשימות ברורות לטבח.',
+  'כשיש מתכון בלשונית המתכונים – חשב לפיו בדיוק (הכפלה יחסית). כשאין – תן הערכה מקצועית מקובלת וסמן אותה במפורש "(הערכה – לא מהמתכונים שלך)".',
+  'עגל למספרים נוחים למטבח. אל תמציא הזמנות. הוסף בסוף שורה: "⚠️ חסר במתכונים: …" אם חסרים נתונים חשובים.'
+].join('\n');
+function kta_kitchenAI_(q, ordersText) {
+  if (!kta_aiKey_()) return { ok: true, text: 'לניתוח מטבח צריך את Gemini מחובר (שורה "מפתח Gemini" בהגדרות).' };
+  const rec = kta_recipesText_();
+  const ctx = 'מתכונים (לשונית "מתכונים לסוכן"):\n' + (rec || '— אין עדיין מתכונים ממולאים —') + (ordersText ? '\n\nהזמנות:\n' + ordersText : '');
+  const a = kta_gemini_(KTA_KITCHEN_SYS, ctx + '\n\nהשאלה: ' + q, false, 2048);
+  return { ok: true, text: a ? '👨‍🍳 ' + a.slice(0, 3000) : '⚠️ Gemini לא ענה: ' + KTA_AI_ERR };
+}
+function kta_analyzeOrder_(id) {
+  const o = kta_orders_().find(x => String(x['מס׳ הזמנה']).toLowerCase() === String(id).toLowerCase());
+  if (!o) return { ok: true, text: 'לא נמצאה הזמנה ' + id };
+  const r = kta_kitchenAI_('פרק את ההזמנה לרשימת בישול: כמה מכל מנה מוכנה, ואז כמה חומרי גלם צריך לכל מנה ובסה"כ.', kta_orderLine_(o, true));
+  r.text = kta_orderLine_(o) + '\n\n' + r.text;
+  return r;
+}
+function kta_prepList_(t) {
+  const all = kta_orders_().filter(o => ['אושר', 'שולם', 'ממתין'].indexOf(o['סטטוס']) > -1);
+  const days = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
+  const now = new Date(), wd = Number(Utilities.formatDate(now, 'Asia/Jerusalem', 'u')) % 7;
+  let target = Object.keys(days).find(d => t.indexOf(d) > -1);
+  if (/מחר/.test(t)) target = Object.keys(days)[(wd + 1) % 7]; else if (/היום/.test(t) || !target) target = target || Object.keys(days)[wd];
+  const pick = all.filter(o => String(o['מועד']).indexOf(target) > -1 || (target === 'שישי' && /שבת/.test(o['סוג']) && !/חמישי/.test(o['מועד'])));
+  if (!pick.length) return { ok: true, text: '📋 אין הזמנות פעילות ליום ' + target + '.' };
+  const ok = pick.filter(o => o['סטטוס'] !== 'ממתין'), wait = pick.length - ok.length;
+  const txt = pick.map(o => kta_orderLine_(o, true)).join('\n---\n').slice(0, 12000);
+  const r = kta_kitchenAI_('רשימת הכנות ליום ' + target + ': סכם את כל המנות מכל ההזמנות (סה"כ לכל מנה), ואז חומרי גלם מצטברים. הזמנות בסטטוס "ממתין" – הצג בנפרד בסוף.', txt);
+  r.text = '📋 הכנות ליום ' + target + ': ' + pick.length + ' הזמנות (' + ok.length + ' מאושרות' + (wait ? ', ' + wait + ' ממתינות' : '') + ')\n\n' + r.text;
+  return r;
 }
 
 function kta_orders_() {
@@ -678,7 +743,7 @@ function kta_aiModel_(key, skip) {
   c.put('kta_aimodel', m, 6 * 3600);
   return m;
 }
-function kta_gemini_(sys, q, json) {
+function kta_gemini_(sys, q, json, maxTok) {
   const key = kta_aiKey_();
   KTA_AI_ERR = '';
   if (!key) { KTA_AI_ERR = 'אין מפתח'; return null; }
@@ -686,7 +751,7 @@ function kta_gemini_(sys, q, json) {
   let model = kta_aiModel_(key);
   for (let attempt = 0; attempt < 2 && model; attempt++) {
     try {
-      const cfg = { maxOutputTokens: 1024 };
+      const cfg = { maxOutputTokens: maxTok || 1024 };
       if (json) cfg.responseMimeType = 'application/json';
       const noThink = CacheService.getScriptCache().get('kta_nothink_' + model);
       if (!noThink) cfg.thinkingConfig = { thinkingLevel: 'low' };   // תשובה מהירה; אם הדגם לא תומך – נשלח שוב בלי

@@ -630,6 +630,8 @@ show(Math.min(parseInt(store.get("step")||"0",10)||0,LAST));}
 #ktaMic{border:0;background:#fff;color:#075E54;border-radius:50%;width:44px;height:44px;flex:none;font-size:20px;cursor:pointer;display:none}
 #ktaMic.on{display:block}#ktaMic.rec{background:#e53935;color:#fff;animation:ktaB 1s infinite}
 #ktaSend{border:0;background:#25D366;color:#fff;border-radius:22px;padding:0 16px;font:700 15px Arial,sans-serif;cursor:pointer}
+.ktaSay{float:left;margin:-2px -4px 0 0;border:0;background:none;font-size:15px;cursor:pointer;opacity:.55;padding:2px}
+.ktaSay:hover{opacity:1}
 .ktaDots{display:inline-block;letter-spacing:3px;animation:ktaB 1s infinite}
 @keyframes ktaB{50%{opacity:.3}}
 @media print{#ktaBtn,#ktaPanel{display:none!important}}
@@ -675,10 +677,17 @@ const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':
 /* ---- מצב מנהל: במכשיר שבו הוזן קוד המנהל (בדף אישור הזמנה או כאן) ---- */
 const KEY=()=>{try{return localStorage.getItem('bon_key')||''}catch(e){return ''}};
 let custView=false;const owner=()=>!!KEY()&&!custView;
-const OWN={chips:[['⏳ ממתינות','c:הזמנות ממתינות'],['📅 היום','c:הזמנות היום'],['📄 תפריטים','c:תפריט'],['🌙 ליל שישי','thu'],['⚙️ הגדרות','c:הגדרות'],['❓ פקודות','c:עזרה'],['👤 תצוגת לקוח','cust']]};
+const OWN={chips:[['⏳ ממתינות','c:הזמנות ממתינות'],['📅 היום','c:הזמנות היום'],['👨‍🍳 הכנות למחר','c:הכנות למחר'],['🔊 הקראה','tts'],['📄 תפריטים','c:תפריט'],['🌙 ליל שישי','thu'],['⚙️ הגדרות','c:הגדרות'],['❓ פקודות','c:עזרה'],['👤 תצוגת לקוח','cust']]};
 const oldSrv=r=>r&&r.error==='הזמנה לא נמצאה'?'✅ הקוד נכון – אבל השרת עוד בגרסה הישנה. צריך להדביק את Code.gs + agent.gs ולפרוס גרסה חדשה (ניהול פריסות ← גרסה חדשה).':'⚠️ השרת עוד לא מכיר פקודות לסוכן (גרסה ישנה), או שהקוד לא תואם. אחרי פריסת הגרסה החדשה – נסו שוב.';
 function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render();return msg('❌ קוד המנהל השתנה או שגוי. כתבו "מנהל" והזינו שוב.','b')}if(!r.ok&&!r.text)return msg(oldSrv(r),'b');msg(r.text||'שגיאה','b',r.links||[])}).catch(e=>{ty.remove();msg(e&&e.name==='AbortError'?slowMsg+'\n(במצב מנהל: כתבו "בדיקת gemini")':'אין חיבור לשרת.','b')})}
+/* ---- הקראה בקול (עברית) ---- */
+const TTS=window.speechSynthesis;let ttsAuto=(()=>{try{return localStorage.getItem('kta_tts')==='1'}catch(e){return false}})();
+function say(text){if(!TTS)return;TTS.cancel();
+  const clean=String(text||'').replace(/https?:\/\/\S+/g,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/[•·|]/g,', ').replace(/₪/g,' שקל').replace(/×/g,' כפול ').replace(/\s+/g,' ').trim();
+  const vs=TTS.getVoices(),he=vs.find(v=>/^(he|iw)/i.test(v.lang));
+  clean.match(/[^.!?\n]{1,220}[.!?\n]?/g)?.forEach(part=>{const u=new SpeechSynthesisUtterance(part);u.lang=lang()==='he'?'he-IL':'en-US';if(he&&lang()==='he')u.voice=he;u.rate=1.05;TTS.speak(u)})}
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
+  if((who||'b')==='b'&&TTS&&text&&text.length>2){const s=document.createElement('button');s.type='button';s.className='ktaSay';s.textContent='🔊';s.title='הקראה';s.onclick=()=>say(text);d.prepend(s);if(ttsAuto&&owner())setTimeout(()=>say(text),50)}
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
@@ -694,6 +703,7 @@ function call(o,fallbackMsg){if(!AGENT_API){msg(t('off'),'b',[waL(fallbackMsg)])
 function chip(k){
   if(/^c:/.test(k))return cmd(k.slice(2));
   if(k==='thu'){msg('🌙 ליל שישי','u');return msg('מה לעשות עם תפריט ליל שישי?','b',[{t:'✅ לפתוח עכשיו',u:'cmd:פתח ליל שישי'},{t:'⛔ לסגור',u:'cmd:סגור ליל שישי'},{t:'🔄 אוטומטי (חמישי)',u:'cmd:ליל שישי אוטומטי'},{t:'🖼️ תמונה + PDF',u:'cmd:תפריט ליל שישי'}])}
+  if(k==='tts'){ttsAuto=!ttsAuto;try{localStorage.setItem('kta_tts',ttsAuto?'1':'0')}catch(e){}if(!ttsAuto&&TTS)TTS.cancel();return msg(ttsAuto?'🔊 הקראה אוטומטית פעילה – כל תשובה תוקרא בקול.':'🔇 הקראה אוטומטית כבויה (אפשר ללחוץ 🔊 על הודעה).','b')}
   if(k==='cust'){custView=true;render();return msg('תצוגת לקוח. כדי לחזור למצב מנהל כתבו: מנהל','b')}
   const c=T[lang()].chips.find(x=>x[1]===k);if(c)msg(c[0],'u');
   if(k==='files'){msg(t('files'),'b',fileLinks());setMode(null);return}
