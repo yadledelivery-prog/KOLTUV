@@ -2640,17 +2640,20 @@ const KEY=()=>{try{return localStorage.getItem('bon_key')||''}catch(e){return ''
 let custView=false;const owner=()=>!!KEY()&&!custView;
 const OWN={chips:[['⏳ ממתינות','c:הזמנות ממתינות'],['📅 היום','c:הזמנות היום'],['📄 תפריטים','c:תפריט'],['🌙 ליל שישי','thu'],['⚙️ הגדרות','c:הגדרות'],['❓ פקודות','c:עזרה'],['👤 תצוגת לקוח','cust']]};
 const oldSrv=r=>r&&r.error==='הזמנה לא נמצאה'?'✅ הקוד נכון – אבל השרת עוד בגרסה הישנה. צריך להדביק את Code.gs + agent.gs ולפרוס גרסה חדשה (ניהול פריסות ← גרסה חדשה).':'⚠️ השרת עוד לא מכיר פקודות לסוכן (גרסה ישנה), או שהקוד לא תואם. אחרי פריסת הגרסה החדשה – נסו שוב.';
-function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render();return msg('❌ קוד המנהל השתנה או שגוי. כתבו "מנהל" והזינו שוב.','b')}if(!r.ok&&!r.text)return msg(oldSrv(r),'b');msg(r.text||'שגיאה','b',r.links||[])}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')})}
+function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render();return msg('❌ קוד המנהל השתנה או שגוי. כתבו "מנהל" והזינו שוב.','b')}if(!r.ok&&!r.text)return msg(oldSrv(r),'b');msg(r.text||'שגיאה','b',r.links||[])}).catch(e=>{ty.remove();msg(e&&e.name==='AbortError'?slowMsg+'\n(במצב מנהל: כתבו "בדיקת gemini")':'אין חיבור לשרת.','b')})}
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}
 const VID=(()=>{try{let v=localStorage.getItem('kta_vid');if(!v){v=Math.random().toString(36).slice(2,10);localStorage.setItem('kta_vid',v)}return v}catch(e){return ''}})();
-function api(o){o.lang=lang();o.page=PAGE;o.vid=VID;return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
+function api(o){o.lang=lang();o.page=PAGE;o.vid=VID;
+  const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),40000);   // לא להיתקע: עד 40 שנ׳
+  return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o),signal:ctl?ctl.signal:undefined}).then(r=>r.json()).finally(()=>clearTimeout(tm))}
+const slowMsg='⏳ לא התקבלה תשובה תוך 40 שניות. נסו שוב בעוד רגע.';
 function call(o,fallbackMsg){if(!AGENT_API){msg(t('off'),'b',[waL(fallbackMsg)]);setMode(null);return}
   const ty=typing();api(o).then(r=>{ty.remove();msg(r.text||t('err'),'b',r.links||(r.ok?[]:[waL(fallbackMsg)]));
-    setMode(r.need==='email'?'email':r.need==='status'?'oid':null)}).catch(()=>{ty.remove();msg(t('err'),'b',[waL(fallbackMsg)]);setMode(null)})}
+    setMode(r.need==='email'?'email':r.need==='status'?'oid':null)}).catch(e=>{ty.remove();msg(e&&e.name==='AbortError'?slowMsg:t('err'),'b',[waL(fallbackMsg)]);setMode(null)})}
 function chip(k){
   if(/^c:/.test(k))return cmd(k.slice(2));
   if(k==='thu'){msg('🌙 ליל שישי','u');return msg('מה לעשות עם תפריט ליל שישי?','b',[{t:'✅ לפתוח עכשיו',u:'cmd:פתח ליל שישי'},{t:'⛔ לסגור',u:'cmd:סגור ליל שישי'},{t:'🔄 אוטומטי (חמישי)',u:'cmd:ליל שישי אוטומטי'},{t:'🖼️ תמונה + PDF',u:'cmd:תפריט ליל שישי'}])}
