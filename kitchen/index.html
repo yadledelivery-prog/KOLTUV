@@ -144,10 +144,34 @@ function loadSet() { const c = cfg(); $('api').value = c.api; $('key').value = c
 $('saveBtn').onclick = () => { ls('api', $('api').value.trim()); ls('key', $('key').value.trim()); ls('when', $('when').value); ls('width', $('width').value); ls('copies', $('copies').value); ls('tw', $('tw').value); $('setBox').open = false; log('ההגדרות נשמרו'); poll(); };
 $('nowBtn').onclick = poll;
 $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
+
+/* ===== מצב בון בודד – לשירות ההדפסה ברקע (Chrome headless → PDF → מדפסת) =====
+   kitchen/?ticket=1&w=w80&tw=64#t=shabbat&id=..&st=..&n=..&p=<payload>   (או #test=1) */
+const TQ = new URLSearchParams(location.search);
+async function ticketMode() {
+  document.querySelector('.ui').style.display = 'none';
+  const w = ['w80','w58','a4'].includes(TQ.get('w')) ? TQ.get('w') : 'w80';
+  const tw = Math.min(76, Math.max(40, +TQ.get('tw') || 64));
+  const H = new URLSearchParams(location.hash.slice(1));
+  let html;
+  try {
+    if (H.get('test')) html = `<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">שירות ההדפסה ברקע עובד ✓</div><div class="ft">רוחב ${tw} מ"מ</div>`;
+    else html = await renderTicket({ type: H.get('t'), id: H.get('id'), payload: H.get('p'), status: H.get('st') || '', note: H.get('n') || '' });
+  } catch (e) { document.body.innerHTML = 'ERROR ' + esc(e.message); document.title = 'ERROR'; return; }
+  document.documentElement.style.setProperty('--tw', tw + 'mm');
+  const pa = $('printArea'); pa.innerHTML = `<div class="tk ${w}">${html}</div>`; pa.style.display = 'block';
+  document.body.style.background = '#fff'; document.body.style.margin = '0';
+  const pageW = w === 'w58' ? 58 : 80;
+  if (w === 'a4') $('pageSize').textContent = '@page{size:A4;margin:12mm}';
+  else { const mm = Math.ceil(pa.getBoundingClientRect().height * 25.4 / 96) + 6; $('pageSize').textContent = `@page{size:${pageW}mm ${mm}mm;margin:0}`; pa.firstElementChild.style.paddingTop = '2mm'; }
+  document.title = 'READY';
+}
+if (TQ.get('ticket')) { ticketMode(); } else {
 loadSet();
 $('modeTxt').textContent='מדפסת: '+({w80:'מדפסת קופה 80 מ"מ',w58:'מדפסת קופה 58 מ"מ',a4:'מדפסת לייזר / A4'}[cfg().width]);
 poll();
 setInterval(poll, POLL_MS);
+}
 </script>
 </body>
 </html>
