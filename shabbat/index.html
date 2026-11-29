@@ -340,6 +340,7 @@ body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-i
       <div class="tag" id="headerTag">אוכל מוכן לשבת · טבריה</div>
       <div class="brand-note" id="brandNote"></div>
       <a class="brand-event" id="brandEvent" href="https://yadledelivery-prog.github.io/KOLTUV/">🎉 יש לכם אירוע? לתפריט האירועים</a>
+      <a class="brand-event" id="brandThu" href="https://yadledelivery-prog.github.io/KOLTUV/thursday/" style="margin-top:6px">🌙 ליל שישי · חמישי 18:00–01:00</a>
     </div>
   </header>
 
@@ -669,6 +670,11 @@ const UI_T = {
   'לא הצלחנו לשלוח — אפשר לשלוח בווצאפ': {en:'Could not send — you can send via WhatsApp', ru:'Не удалось отправить — отправьте через WhatsApp', es:'No se pudo enviar — puede enviarlo por WhatsApp', fr:"Échec de l'envoi — envoyez par WhatsApp"},
   'מבצע': {en:'Sale', ru:'Акция', es:'Oferta', fr:'Promo'},
   'כלי 500 מ"ל — אפשר להזמין כמה כלים': {en:'500 ml container — order as many as you like', ru:'Контейнер 500 мл — можно заказать несколько', es:'Envase de 500 ml — puede pedir varios', fr:'Barquette de 500 ml — commandez-en plusieurs'},
+  'תפריט ליל שישי': {en:'Thursday night menu', ru:'Меню на вечер четверга', es:'Menú del jueves por la noche', fr:'Menu du jeudi soir'},
+  'חמישי': {en:'Thu', ru:'Чт', es:'Jue', fr:'Jeu'},
+  'תפריט ליל שישי – פתוח עכשיו!': {en:'Thursday night menu – open now!', ru:'Меню на вечер четверга – открыто!', es:'Menú del jueves por la noche – ¡abierto!', fr:'Menu du jeudi soir – ouvert !'},
+  "ליל שישי · צ'ולנט וקוגלים · חמישי": {en:'Thursday night · cholent & kugel · Thu', ru:'Вечер четверга · чолнт и кугель · чт', es:'Jueves noche · cholent y kugel · jue', fr:'Jeudi soir · tcholent et kugel · jeu'},
+  "צ'ולנט, קוגלים ודיל חברים · משלוחים": {en:'Cholent, kugel & friends deal · delivery', ru:'Чолнт, кугель, сет для друзей · доставка', es:'Cholent, kugel y combo · envío', fr:'Tcholent, kugel et formule · livraison'},
   'לתפריט האירועים': {en:'See the event menu', ru:'Меню мероприятий', es:'Ver menú de eventos', fr:'Voir le menu événements'},
   'הזמנת שבת קומפלט': {en:'Shabbat Order', ru:'Заказ на Шаббат', es:'Pedido de Shabat', fr:'Commande de Chabbat'},
   'אוכל מוכן לשבת · טבריה': {en:'Ready-made Shabbat food · Tiberias', ru:'Готовая еда на Шаббат · Тверия', es:'Comida lista para Shabat · Tiberíades', fr:'Plats prêts pour Chabbat · Tibériade'},
@@ -1171,6 +1177,7 @@ function renderBrand(){
   const N={he:`🕯️ מזמינים עד יום ${dn} בשעה ${hh}`,en:`🕯️ Order by ${dn} ${hh}`,ru:`🕯️ Заказы до ${dn}, ${hh}`,es:`🕯️ Pedidos hasta el ${dn} a las ${hh}`,fr:`🕯️ Commandes jusqu'au ${dn} ${hh}`};
   document.getElementById('brandNote').textContent=N[state.lang]||N.he;
   const be=document.getElementById('brandEvent'); if(be){ be.href=EVENTS_URL; be.textContent='🎉 '+tui('יש לכם אירוע?')+' '+tui('לתפריט האירועים'); }
+  const bt=document.getElementById('brandThu'); if(bt){ bt.textContent=thuLabel(); }
   const tb=document.getElementById('totalbar'); if(tb && !isOrderingClosed()) tb.style.display = calcTotal()>0 ? 'flex' : 'none';
 }
 
@@ -1600,6 +1607,11 @@ function renderStep(){
       <a class="event-link" href="${EVENTS_URL}">
         <span class="ev-ico">🎉</span>
         <span class="ev-txt"><b>${tui('יש לכם אירוע?')}</b><small>${tui('אזכרות · בריתות · קידושים — לתפריט האירועים')}</small></span>
+        <span class="ev-arr">‹</span>
+      </a>
+      <a class="event-link" href="${THU_URL}">
+        <span class="ev-ico">🌙</span>
+        <span class="ev-txt"><b>${thuOpenNow()?tui('תפריט ליל שישי – פתוח עכשיו!'):tui('תפריט ליל שישי')}</b><small>${tui('חמישי')} ${THU_CONF.orderFrom}–${THU_CONF.until} · ${tui("צ'ולנט, קוגלים ודיל חברים · משלוחים")}</small></span>
         <span class="ev-arr">‹</span>
       </a>
     `;
@@ -2375,6 +2387,15 @@ function syncField(key, val){
 function saveState(){
   try{ localStorage.setItem('kolTovOrderState3', JSON.stringify(state)); }catch(e){}
 }
+/* ===== תפריט ליל שישי: קישור + מתי פעיל (ברירת מחדל; ההגדרה בפועל בלשונית "הגדרות") ===== */
+const THU_URL='https://yadledelivery-prog.github.io/KOLTUV/thursday/';
+let THU_CONF={mode:'אוטומטי',day:4,showFrom:'08:00',orderFrom:'18:00',until:'01:00'};
+function thuOpenNow(){const C=THU_CONF,m=String(C.mode||'');if(/^(פתוח|open)$/i.test(m))return true;if(/^(סגור|closed)$/i.test(m))return false;
+  try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+    const g=t=>(p.find(x=>x.type===t)||{}).value,wd={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[g('weekday')],min=(+g('hour')%24)*60+(+g('minute'));
+    const tm=s=>{const a=String(s).split(':');return a[0]*60+(+a[1])},from=tm(C.showFrom),until=tm(C.until);
+    return (wd===+C.day&&min>=from)||(until<from&&wd===(+C.day+1)%7&&min<until)}catch(e){return false}}
+function thuLabel(){return thuOpenNow()?'🌙 '+tui('תפריט ליל שישי – פתוח עכשיו!'):'🌙 '+tui("ליל שישי · צ'ולנט וקוגלים · חמישי")+' '+THU_CONF.orderFrom+'–'+THU_CONF.until}
 /* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
 const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
 function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
