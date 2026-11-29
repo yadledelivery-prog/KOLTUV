@@ -2584,9 +2584,10 @@ renderStep();
 <script>
 (function(){
 const AGENT_API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // שרת ההזמנות (kta_handle). ריק = הצ'אט עובד מקומית (קישורים + וואטסאפ)
-const PAGE=/\/shabbat\//.test(location.pathname)?'shabbat':'event';
+const PAGE=/\/shabbat\//.test(location.pathname)?'shabbat':/\/thursday\//.test(location.pathname)?'thursday':'event';
 const WA='972525716969',PHONE='052-5716969';
-const L_SH='https://yadledelivery-prog.github.io/KOLTUV/shabbat/',L_EV='https://yadledelivery-prog.github.io/KOLTUV/';
+const L_SH='https://yadledelivery-prog.github.io/KOLTUV/shabbat/',L_EV='https://yadledelivery-prog.github.io/KOLTUV/';const L_TH='https://yadledelivery-prog.github.io/KOLTUV/thursday/';
+const thuNow=()=>{try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',weekday:'short',hour:'2-digit',hour12:false}).formatToParts(new Date());const wd=p.find(x=>x.type==='weekday').value,h=+p.find(x=>x.type==='hour').value%24;return wd==='Thu'&&h>=8||wd==='Fri'&&h<1}catch(e){return false}};
 const lang=()=>{try{return (typeof state!=='undefined'&&state&&state.lang&&state.lang!=='he')?'en':'he'}catch(e){return 'he'}};
 const T={he:{btn:"שאלה? צ'אט",title:'העוזר של כָּל טוּב',sub:'תפריט · קישור להזמנה · סטטוס',ph:'כתבו שאלה…',send:'שלח',
   hi:'שלום! 👋 אפשר לבקש תפריט למייל, קישור להזמנה, לבדוק סטטוס הזמנה או לשאול כל שאלה.',
@@ -2604,7 +2605,7 @@ const $=id=>document.getElementById(id),log=$('ktaLog'),inp=$('ktaIn');
 let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
 const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
-const orderLinks=()=>PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];
+const orderLinks=()=>{const th={t:lang()==='he'?"🌙 תפריט ליל שישי (צ'ולנט, קוגלים, משלוחים)":'🌙 Thursday night menu',u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'?[th,...L]:thuNow()?[...L,th]:L};
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze/.test(l.u)?'_blank':'_self';a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}

@@ -86,7 +86,7 @@ function api(o) { const c = cfg(); return fetch(c.api, { method: 'POST', body: J
 function renderTicket(o) {
   return new Promise((resolve, reject) => {
     const f = document.createElement('iframe');
-    f.src = (o.type === 'event' ? '../' : '../shabbat/') + '#bon=' + o.payload + '&oid=' + encodeURIComponent(o.id);
+    f.src = (o.type === 'event' ? '../' : o.type === 'thursday' ? '../thursday/' : '../shabbat/') + '#bon=' + o.payload + '&oid=' + encodeURIComponent(o.id);
     $('frames').appendChild(f);
     let tries = 0;
     const iv = setInterval(() => {
