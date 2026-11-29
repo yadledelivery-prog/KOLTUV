@@ -367,7 +367,7 @@ function showBon(d){
       <div class="bon-row"><button class="p" data-st="אושר" data-pr="קופה">🧾 הדפס בקופה</button><button class="p" data-st="אושר" data-pr="A4">📄 הדפס ב-A4</button></div>
       <div class="bon-row"><button class="s" data-st="שולם">💳 סמן שולם</button><button class="s" data-st="נאסף">📦 נאסף</button><button class="s" data-st="בוטל">❌ בטל</button></div></div>`:''}
     <pre>${bonEsc(d.priced)}</pre>
-    <details class="bon-manual" ${d.oid&&ORDER_API?'':'open'} style="margin-top:14px"><summary style="font-weight:700;cursor:pointer">הדפסה ידנית ממכשיר זה (לא מהטלפון)</summary>
+    <details class="bon-manual" ${d.oid&&ORDER_API?'':'open'} style="margin-top:14px"><summary style="font-weight:700;cursor:pointer;color:#888">הדפסה ידנית ממכשיר זה בלבד (לא שולח לקופה)</summary>
     <div class="bon-checks">
       <label><input type="checkbox" id="bonApproved"> ההזמנה אושרה מול הלקוח</label>
       <label><input type="checkbox" id="bonPaid"> התקבל תשלום / מקדמה</label>
@@ -432,7 +432,7 @@ function startBon(){const P=bonPayload();if(!P)return false;if(P.error||!P.data|
   const st=P.data.t,id=P.data.n||'';if(st.conf){CONF.near=+st.conf.near||CONF.near;CONF.illit=+st.conf.illit||CONF.illit}
   let d;try{d=describe(st,true)}catch(e){showBonError();return true}
   const k=describe(st,false);
-  showBon({kind:'ליל שישי',id,oid:P.oid,code:bonCode(P.raw),total:'סה"כ: '+nis(d.total)+(st.dl==='far'?' + משלוח':''),totalNum:d.total,priced:d.text,
+  showBon({kind:'ליל שישי',id,oid:P.oid||id,code:bonCode(P.raw),total:'סה"כ: '+nis(d.total)+(st.dl==='far'?' + משלוח':''),totalNum:d.total,priced:d.text,
     meta:[['הזמנה',id],...k.meta],sections:k.secs,notes:k.notes});
   return true}
 
