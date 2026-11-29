@@ -540,7 +540,8 @@ const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':
 const KEY=()=>{try{return localStorage.getItem('bon_key')||''}catch(e){return ''}};
 let custView=false;const owner=()=>!!KEY()&&!custView;
 const OWN={chips:[['⏳ ממתינות','c:הזמנות ממתינות'],['📅 היום','c:הזמנות היום'],['📄 תפריטים','c:תפריט'],['🌙 ליל שישי','thu'],['⚙️ הגדרות','c:הגדרות'],['❓ פקודות','c:עזרה'],['👤 תצוגת לקוח','cust']]};
-function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render()}msg(r.text||'שגיאה','b',r.links||[])}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')})}
+const oldSrv=r=>r&&r.error==='הזמנה לא נמצאה'?'✅ הקוד נכון – אבל השרת עוד בגרסה הישנה. צריך להדביק את Code.gs + agent.gs ולפרוס גרסה חדשה (ניהול פריסות ← גרסה חדשה).':'⚠️ השרת עוד לא מכיר פקודות לסוכן (גרסה ישנה), או שהקוד לא תואם. אחרי פריסת הגרסה החדשה – נסו שוב.';
+function cmd(q){msg(q,'u');const ty=typing();api({action:'agentCmd',key:KEY(),q}).then(r=>{ty.remove();if(r.auth===false){try{localStorage.removeItem('bon_key')}catch(e){}render();return msg('❌ קוד המנהל השתנה או שגוי. כתבו "מנהל" והזינו שוב.','b')}if(!r.ok&&!r.text)return msg(oldSrv(r),'b');msg(r.text||'שגיאה','b',r.links||[])}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')})}
 function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
@@ -569,7 +570,7 @@ function localAsk(q){
   if(/קישור|לינק|להזמין|הזמנה|תפריט|link|order|menu/i.test(q))return msg(t('links'),'b',orderLinks());
   msg(t('off'),'b',[waL(q)])}
 $('ktaForm').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;inp.value='';
-  if(mode==='key'){setMode(null);msg('••••••','u');const ty=typing();api({action:'agentCmd',key:v,q:'עזרה'}).then(r=>{ty.remove();if(r.auth===false||!r.ok)return msg('קוד שגוי.','b');try{localStorage.setItem('bon_key',v)}catch(e){}custView=false;render();msg('✅ מצב מנהל פעיל במכשיר הזה.\n'+r.text,'b')}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')});return}
+  if(mode==='key'){setMode(null);msg('••••••','u');const ty=typing();api({action:'agentCmd',key:v,q:'עזרה'}).then(r=>{ty.remove();if(r.auth===false)return msg('❌ קוד שגוי. בודקים מול השורה "קוד מנהל" בלשונית "הגדרות" בגיליון.','b');if(!r.ok||!r.text)return msg(oldSrv(r),'b');try{localStorage.setItem('bon_key',v)}catch(e){}custView=false;render();msg('✅ מצב מנהל פעיל במכשיר הזה.\n'+r.text,'b')}).catch(()=>{ty.remove();msg('אין חיבור לשרת.','b')});return}
   if(owner())return cmd(v);
   if(/^\s*(מנהל|admin)\s*$/i.test(v)){msg(v,'u');if(KEY()){custView=false;render();return msg('✅ חזרה למצב מנהל.','b')}msg('הזן קוד מנהל:','b');return setMode('key')}
   msg(mode==='phone'?v.replace(/\d(?=\d{3})/g,'•'):v,'u');
