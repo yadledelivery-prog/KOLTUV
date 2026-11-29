@@ -449,7 +449,7 @@ document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g
   const q=e.target.closest("[data-q]");if(q){$("guests").value=q.dataset.q;autoSplit();render();save();return}
   const d=e.target.closest(".rb");if(d){$("guests").value=Math.max(0,num("guests")+ +d.dataset.d);autoSplit();render();save();return}
   const dish=e.target.closest(".dish");if(!dish||dish.classList.contains("dis"))return;
-  if(e.target.closest("[data-rem]")){dish.classList.remove("on");delete splitQ[dish.dataset.k]}else dish.classList.add("on");
+  if(dish.classList.contains("on")){dish.classList.remove("on");delete splitQ[dish.dataset.k]}else dish.classList.add("on");
   render();save()});
 // guests changed: re-split only while the customer hasn't typed their own split
 let splitTouched=false;
@@ -610,28 +610,29 @@ show(Math.min(parseInt(store.get("step")||"0",10)||0,LAST));}
 <script>if(/netlify\.app$/.test(location.hostname))document.body.classList.add("nl-badge")</script>
 <!-- ===== סוכן צ'אט כל טוב (בועה) ===== -->
 <style>
-#ktaBtn{position:fixed;left:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:34;display:flex;align-items:center;gap:6px;padding:10px 14px;border:0;border-radius:999px;background:#7A1F2B;color:#fff;font:600 14px Arial,sans-serif;box-shadow:0 6px 18px rgba(60,10,20,.35);cursor:pointer}
-#ktaBtn span{font-size:18px;line-height:1}
-#ktaPanel{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;width:min(370px,calc(100vw - 24px));height:min(560px,calc(100vh - 90px));display:none;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(40,10,15,.35);overflow:hidden;font:15px/1.5 Arial,sans-serif;color:#2B1810;direction:rtl}
+#ktaBtn{position:fixed;left:14px;bottom:calc(var(--kta-off,84px) + env(safe-area-inset-bottom,0px));z-index:34;display:flex;align-items:center;justify-content:center;gap:6px;height:52px;min-width:52px;padding:0 14px;border:0;border-radius:999px;background:#25D366;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer}
+#ktaBtn svg{width:26px;height:26px;flex:none}
+@media (max-width:600px){#ktaBtn{padding:0;width:52px}#ktaBtn b{display:none}}
+#ktaPanel{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;width:min(370px,calc(100vw - 24px));height:min(560px,calc(100dvh - 24px));display:none;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);overflow:hidden;font:15px/1.5 Arial,sans-serif;color:#111b21;direction:rtl}
 #ktaPanel.open{display:flex}
-#ktaHead{background:#7A1F2B;color:#E8C474;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;font-weight:700}
-#ktaHead small{display:block;color:#f3e6e8;font-weight:400;font-size:12px}
-#ktaX{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;line-height:1}
-#ktaLog{flex:1;overflow-y:auto;padding:12px;background:#F6F1EC}
-.ktaM{max-width:86%;margin:6px 0;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
-.ktaM.b{background:#fff;border:1px solid #E7DBD6;border-top-right-radius:4px}
-.ktaM.u{background:#7A1F2B;color:#fff;margin-right:auto;border-top-left-radius:4px}
-.ktaL{display:block;margin:6px 0 0;padding:8px 10px;background:#FBF3E4;border:1px solid #E8C474;border-radius:10px;color:#7A1F2B;text-decoration:none;font-weight:700;text-align:center}
-#ktaChips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid #E7DBD6;background:#fff}
-#ktaChips button{border:1px solid #E7DBD6;background:#fff;border-radius:999px;padding:6px 10px;font:13px Arial,sans-serif;color:#7A1F2B;cursor:pointer}
-#ktaForm{display:flex;gap:6px;padding:10px;border-top:1px solid #E7DBD6;background:#fff}
-#ktaIn{flex:1;min-width:0;border:1px solid #E7DBD6;border-radius:10px;padding:10px;font:15px Arial,sans-serif;direction:rtl}
-#ktaSend{border:0;background:#7A1F2B;color:#fff;border-radius:10px;padding:0 14px;font:700 15px Arial,sans-serif;cursor:pointer}
+#ktaHead{background:#075E54;color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;font-weight:700}
+#ktaHead small{display:block;color:#d9fdd3;font-weight:400;font-size:12px}
+#ktaX{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;line-height:1}
+#ktaLog{flex:1;overflow-y:auto;padding:12px;background:#ECE5DD}
+.ktaM{max-width:86%;margin:6px 0;padding:8px 11px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px .5px rgba(0,0,0,.13)}
+.ktaM.b{background:#fff;border-top-right-radius:2px}
+.ktaM.u{background:#D9FDD3;color:#111b21;margin-right:auto;border-top-left-radius:2px}
+.ktaL{display:block;margin:6px 0 0;padding:8px 10px;background:#f0faf3;border:1px solid #25D366;border-radius:10px;color:#075E54;text-decoration:none;font-weight:700;text-align:center}
+#ktaChips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid #e6e6e6;background:#f7f7f7}
+#ktaChips button{border:1px solid #cfe9d8;background:#fff;border-radius:999px;padding:6px 10px;font:13px Arial,sans-serif;color:#075E54;cursor:pointer}
+#ktaForm{display:flex;gap:6px;padding:8px 10px;background:#f0f0f0}
+#ktaIn{flex:1;min-width:0;border:0;border-radius:22px;padding:10px 14px;font:16px Arial,sans-serif;direction:rtl;background:#fff;outline:none}
+#ktaSend{border:0;background:#25D366;color:#fff;border-radius:22px;padding:0 16px;font:700 15px Arial,sans-serif;cursor:pointer}
 .ktaDots{display:inline-block;letter-spacing:3px;animation:ktaB 1s infinite}
 @keyframes ktaB{50%{opacity:.3}}
 @media print{#ktaBtn,#ktaPanel{display:none!important}}
 </style>
-<button id="ktaBtn" type="button" aria-label="צ'אט"><span>💬</span><b id="ktaBtnT">שאלה? צ'אט</b></button>
+<button id="ktaBtn" type="button" aria-label="צ'אט"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zM7.8 8.6h8.4v1.6H7.8zm0 3.2h6v1.6h-6z"/></svg><b id="ktaBtnT">שאלה? צ'אט</b></button>
 <div id="ktaPanel" role="dialog" aria-label="צ'אט">
   <div id="ktaHead"><div><span id="ktaTitle">העוזר של כָּל טוּב</span><small id="ktaSub">תפריט · קישור להזמנה · סטטוס</small></div><button id="ktaX" type="button" aria-label="סגור">×</button></div>
   <div id="ktaLog"></div>
@@ -695,6 +696,13 @@ function render(){const L=T[lang()];$('ktaBtnT').textContent=L.btn;$('ktaTitle')
 $('ktaBtn').onclick=()=>{render();$('ktaPanel').classList.add('open');$('ktaBtn').style.display='none';if(!opened){opened=true;msg(t('hi'))}setTimeout(()=>inp.focus(),50)};
 $('ktaX').onclick=()=>{$('ktaPanel').classList.remove('open');$('ktaBtn').style.display=''};
 if(/[#&]bon=/.test(location.hash))$('ktaBtn').style.display='none'; // לא בדף אימות הזמנה
+// מיקום מעל הפס התחתון של הדף (כפתור "המשך" וכו') – מחושב לפי הגובה האמיתי
+function place(){let off=0;const H=innerHeight;
+  document.querySelectorAll('body *').forEach(el=>{if(el.id&&el.id.indexOf('kta')===0)return;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')return;
+    const r=el.getBoundingClientRect();if(r.height>0&&r.height<220&&r.bottom>=H-4&&r.width>H*0&&r.width>=innerWidth*.5)off=Math.max(off,H-r.top)});
+  $('ktaBtn').style.setProperty('--kta-off',(off?off+10:20)+'px')}
+let pT;const schedule=()=>{clearTimeout(pT);pT=setTimeout(place,150)};
+addEventListener('resize',schedule);document.addEventListener('click',schedule,true);setTimeout(place,300);setTimeout(place,1500);
 render();
 })();
 </script>
