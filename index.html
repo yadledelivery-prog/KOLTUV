@@ -640,7 +640,7 @@ show(Math.min(parseInt(store.get("step")||"0",10)||0,LAST));}
 </div>
 <script>
 (function(){
-const AGENT_API=''; // כתובת ה-Web App של "סוכן כל טוב". ריק = הצ'אט עובד מקומית (קישורים + וואטסאפ)
+const AGENT_API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // שרת ההזמנות (kta_handle). ריק = הצ'אט עובד מקומית (קישורים + וואטסאפ)
 const PAGE=/\/shabbat\//.test(location.pathname)?'shabbat':'event';
 const WA='972525716969',PHONE='052-5716969';
 const L_SH='https://yadledelivery-prog.github.io/KOLTUV/shabbat/',L_EV='https://yadledelivery-prog.github.io/KOLTUV/';
@@ -675,7 +675,7 @@ function chip(k){const c=T[lang()].chips.find(x=>x[1]===k);if(c)msg(c[0],'u');
   if(k==='email'){msg(t('askEmail'));setMode('email')}
   else if(k==='link'){msg(t('links'),'b',orderLinks());setMode(null)}
   else if(k==='status'){msg(t('askOid'));setMode('oid')}
-  else if(k==='where'){if(AGENT_API)call({action:'ask',q:'כתובת ושעות פתיחה'},'שלום');else msg(t('where'),'b',[{t:'🧭 Waze',u:'https://waze.com/ul?q='+encodeURIComponent('בן זכאי 3 טבריה')}])}
+  else if(k==='where'){if(AGENT_API)call({action:'agentAsk',q:'כתובת ושעות פתיחה'},'שלום');else msg(t('where'),'b',[{t:'🧭 Waze',u:'https://waze.com/ul?q='+encodeURIComponent('בן זכאי 3 טבריה')}])}
   else if(k==='wa'){window.open(waL('שלום, יש לי שאלה').u,'_blank')}}
 function localAsk(q){
   if(/תפריט|menu/i.test(q)&&/מייל|mail/i.test(q)){msg(t('askEmail'));return setMode('email')}
@@ -685,10 +685,10 @@ function localAsk(q){
   msg(t('off'),'b',[waL(q)])}
 $('ktaForm').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;inp.value='';
   msg(mode==='phone'?v.replace(/\d(?=\d{3})/g,'•'):v,'u');
-  if(mode==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){msg(t('badEmail'));return}call({action:'sendMenu',email:v},'שלום, אשמח לקבל תפריט')}
+  if(mode==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){msg(t('badEmail'));return}call({action:'agentMenu',email:v},'שלום, אשמח לקבל תפריט')}
   else if(mode==='oid'){pend.oid=v;msg(t('askPhone'));setMode('phone')}
-  else if(mode==='phone'){call({action:'status',oid:pend.oid,phone:v},'שלום, אני רוצה לברר על הזמנה '+(pend.oid||''));pend={}}
-  else if(AGENT_API)call({action:'ask',q:v},v);else localAsk(v)});
+  else if(mode==='phone'){call({action:'agentStatus',oid:pend.oid,phone:v},'שלום, אני רוצה לברר על הזמנה '+(pend.oid||''));pend={}}
+  else if(AGENT_API)call({action:'agentAsk',q:v},v);else localAsk(v)});
 function render(){const L=T[lang()];$('ktaBtnT').textContent=L.btn;$('ktaTitle').textContent=L.title;$('ktaSub').textContent=L.sub;$('ktaSend').textContent=L.send;
   $('ktaPanel').style.direction=$('ktaIn').style.direction=lang()==='he'?'rtl':'ltr';
   const c=$('ktaChips');c.innerHTML='';L.chips.forEach(([lab,k])=>{const b=document.createElement('button');b.type='button';b.textContent=lab;b.onclick=()=>chip(k);c.appendChild(b)});setMode(mode)}
