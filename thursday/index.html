@@ -493,6 +493,8 @@ init();
 #ktaChips button{border:1px solid #cfe9d8;background:#fff;border-radius:999px;padding:6px 10px;font:13px Arial,sans-serif;color:#075E54;cursor:pointer}
 #ktaForm{display:flex;gap:6px;padding:8px 10px;background:#f0f0f0}
 #ktaIn{flex:1;min-width:0;border:0;border-radius:22px;padding:10px 14px;font:16px Arial,sans-serif;direction:rtl;background:#fff;outline:none}
+#ktaMic{border:0;background:#fff;color:#075E54;border-radius:50%;width:44px;height:44px;flex:none;font-size:20px;cursor:pointer;display:none}
+#ktaMic.on{display:block}#ktaMic.rec{background:#e53935;color:#fff;animation:ktaB 1s infinite}
 #ktaSend{border:0;background:#25D366;color:#fff;border-radius:22px;padding:0 16px;font:700 15px Arial,sans-serif;cursor:pointer}
 .ktaDots{display:inline-block;letter-spacing:3px;animation:ktaB 1s infinite}
 @keyframes ktaB{50%{opacity:.3}}
@@ -503,7 +505,7 @@ init();
   <div id="ktaHead"><div><span id="ktaTitle">העוזר של כָּל טוּב</span><small id="ktaSub">תפריט · קישור להזמנה · סטטוס</small></div><button id="ktaX" type="button" aria-label="סגור">×</button></div>
   <div id="ktaLog"></div>
   <div id="ktaChips"></div>
-  <form id="ktaForm" autocomplete="on"><input id="ktaIn" placeholder="כתבו שאלה…" maxlength="500"><button id="ktaSend" type="submit">שלח</button></form>
+  <form id="ktaForm" autocomplete="on"><input id="ktaIn" placeholder="כתבו שאלה…" maxlength="500"><button id="ktaMic" type="button" aria-label="דיבור">🎤</button><button id="ktaSend" type="submit">שלח</button></form>
 </div>
 <script>
 (function(){
@@ -591,6 +593,16 @@ function place(){let off=0;const H=innerHeight;
   $('ktaBtn').style.setProperty('--kta-off',(off?off+10:20)+'px')}
 let pT;const schedule=()=>{clearTimeout(pT);pT=setTimeout(place,150)};
 addEventListener('resize',schedule);document.addEventListener('click',schedule,true);setTimeout(place,300);setTimeout(place,1500);
+/* ---- פקודות קוליות (Chrome באנדרואיד / מחשב) ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){const mic=$('ktaMic');mic.classList.add('on');let rec=null;
+  mic.onclick=()=>{if(rec){rec.stop();return}
+    rec=new SR();rec.lang=lang()==='he'?'he-IL':'en-US';rec.interimResults=true;rec.maxAlternatives=1;
+    let final='';mic.classList.add('rec');inp.placeholder='🎤 מקשיב… דברו עכשיו';
+    rec.onresult=e=>{let s='';for(const r of e.results){s+=r[0].transcript;if(r.isFinal)final=s}inp.value=s};
+    rec.onerror=e=>{if(e.error==='not-allowed')msg('🎤 צריך לאשר גישה למיקרופון בדפדפן.','b')};
+    rec.onend=()=>{mic.classList.remove('rec');rec=null;setMode(mode);const v=(final||inp.value).trim();if(v){inp.value=v;$('ktaForm').requestSubmit()}};
+    try{rec.start()}catch(e){rec=null;mic.classList.remove('rec')}}}
 render();
 })();
 </script>
