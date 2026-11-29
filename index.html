@@ -685,9 +685,9 @@ function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">••�
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}
 const VID=(()=>{try{let v=localStorage.getItem('kta_vid');if(!v){v=Math.random().toString(36).slice(2,10);localStorage.setItem('kta_vid',v)}return v}catch(e){return ''}})();
 function api(o){o.lang=lang();o.page=PAGE;o.vid=VID;
-  const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),40000);   // לא להיתקע: עד 40 שנ׳
+  const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),20000);   // לא להיתקע: עד 20 שנ׳
   return fetch(AGENT_API,{method:'POST',body:JSON.stringify(o),signal:ctl?ctl.signal:undefined}).then(r=>r.json()).finally(()=>clearTimeout(tm))}
-const slowMsg='⏳ לא התקבלה תשובה תוך 40 שניות. נסו שוב בעוד רגע.';
+const slowMsg='⏳ לא התקבלה תשובה תוך 20 שניות. נסו שוב בעוד רגע.';
 function call(o,fallbackMsg){if(!AGENT_API){msg(t('off'),'b',[waL(fallbackMsg)]);setMode(null);return}
   const ty=typing();api(o).then(r=>{ty.remove();msg(r.text||t('err'),'b',r.links||(r.ok?[]:[waL(fallbackMsg)]));
     setMode(r.need==='email'?'email':r.need==='status'?'oid':null)}).catch(e=>{ty.remove();msg(e&&e.name==='AbortError'?slowMsg:t('err'),'b',[waL(fallbackMsg)]);setMode(null)})}
