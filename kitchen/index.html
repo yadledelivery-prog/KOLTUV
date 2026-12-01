@@ -155,6 +155,22 @@ async function ticketMode() {
   const H = new URLSearchParams(location.hash.slice(1));
   let html;
   try {
+    if (H.get('note')) {
+      const heart = `<svg viewBox="0 0 32 29" width="${'$'}{0}" style="display:inline-block"><path d="M16 29 C16 29 0 18.5 0 8.5 C0 3.5 4 0 8.5 0 C12 0 14.5 2 16 4.5 C17.5 2 20 0 23.5 0 C28 0 32 3.5 32 8.5 C32 18.5 16 29 16 29Z" fill="#000"/></svg>`;
+      const H1 = w => heart.replace('${0}', w);
+      const to = H.get('to') || 'הצוות היקר שלי';
+      const body = H.get('txt') || 'רציתי לעצור רגע ולהגיד לכם תודה.\nעל הידיים שעובדות מהבוקר, על הסבלנות מול כל לקוח, ועל כל סלט, קוגל וחמין שיוצאים מכאן עם לב.\nבזכותכם "כל טוב" זה לא רק שם – זו הרגשה.\nאתם עושים עבודה מדהימה, ואני גאה לעבוד איתכם.';
+      const from = H.get('from') || 'באהבה גדולה,\nדב';
+      html = `<div style="text-align:center">
+        <div style="letter-spacing:2mm">${H1(14)} ${H1(20)} ${H1(14)}</div>
+        <div style="font-size:2em;font-weight:900;margin:2mm 0 1mm">תודה ענקית!</div>
+        <div style="font-size:1.25em;font-weight:900;margin-bottom:2mm">${esc(to)}</div>
+        <div style="border-top:2px dashed #000;border-bottom:2px dashed #000;padding:2.5mm 1mm;font-size:1.12em;font-weight:700;line-height:1.55;white-space:pre-line">${esc(body)}</div>
+        <div style="margin:3mm 0 1mm">${H1(46)}</div>
+        <div style="font-size:1.15em;font-weight:900;white-space:pre-line">${esc(from)}</div>
+        <div style="margin-top:2mm;font-size:.9em">כל טוב – מכל טוב ♥ ${new Date().toLocaleDateString('he-IL')}</div>
+        <div style="letter-spacing:1.5mm;margin-top:2mm">${H1(10)} ${H1(10)} ${H1(10)} ${H1(10)} ${H1(10)}</div></div>`;
+    } else
     if (H.get('test')) html = `<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">שירות ההדפסה ברקע עובד ✓</div><div class="ft">רוחב ${tw} מ"מ</div>`;
     else html = await renderTicket({ type: H.get('t'), id: H.get('id'), payload: H.get('p'), status: H.get('st') || '', note: H.get('n') || '' });
   } catch (e) { document.body.innerHTML = 'ERROR ' + esc(e.message); document.title = 'ERROR'; return; }
