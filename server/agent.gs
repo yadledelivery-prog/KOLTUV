@@ -180,11 +180,20 @@ function kta_setupAgent() {
     P.setProperty('KTA_SHEET_ID', it.next().getId());
   }
   kta_ensureSettingsTab_();
+  try { UrlFetchApp.fetch('https://yadledelivery-prog.github.io/KOLTUV/menus/', { muteHttpExceptions: true }); } catch (e) { }   // מבקש הרשאת גישה חיצונית
   [KTA_CFG.LABEL_DONE, KTA_CFG.LABEL_REVIEW].forEach(n => GmailApp.getUserLabelByName(n) || GmailApp.createLabel(n));
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kta_processInbox').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('kta_processInbox').timeBased().everyMinutes(5).create();
   kta_logRow_('setup', '', 'התקנה', '', 'OK');
   Logger.log('מוכן. גיליון: ' + P.getProperty('KTA_SHEET_ID'));
+}
+
+/* הרצה אחת מהעורך: פותחת את חלון ההרשאות של גוגל (גישה לשרתים חיצוניים – Gemini וקבצי התפריט) */
+function kta_authorize() {
+  UrlFetchApp.fetch('https://yadledelivery-prog.github.io/KOLTUV/menus/', { muteHttpExceptions: true });
+  GmailApp.getUserLabelByName(KTA_CFG.LABEL_DONE);
+  SpreadsheetApp.getActiveSpreadsheet();
+  Logger.log('✅ ההרשאות אושרו. עכשיו: פריסה ← ניהול פריסות ← ✏️ ← גרסה חדשה ← פריסה');
 }
 
 function kta_stopEmailAgent() {
@@ -790,6 +799,7 @@ function kta_aiTest_() {
   if (!key) return { ok: true, text: '🔴 אין מפתח Gemini. מלא את השורה "מפתח Gemini (בינה מלאכותית)" בלשונית "הגדרות" (נקלט תוך 5 דקות).' };
   CacheService.getScriptCache().remove('kta_aimodel');
   const model = kta_aiModel_(key);
+  if (!model && /script\.external_request|UrlFetchApp/.test(KTA_AI_ERR)) return { ok: true, text: '🔴 חסרה הרשאה לגישה חיצונית (לא בעיה במפתח).\nבעורך Apps Script: בחר kta_authorize ← הפעלה ← אשר הרשאות ← ואז פריסה חדשה (גרסה חדשה).' };
   if (!model) return { ok: true, text: '🔴 המפתח (' + key.slice(0, 4) + '…' + key.slice(-4) + ') לא עובד:\n' + KTA_AI_ERR + (/401|UNAUTHENTICATED|credential/i.test(KTA_AI_ERR) ? '\n💡 ב-AI Studio: מחק את המפתח, צור חדש (Create API key) והדבק שוב.' : '') };
   const t = kta_gemini_('ענה במילה אחת בעברית.', 'מה ההפך מלילה?', false);
   return { ok: true, text: t ? '🟢 Gemini מחובר!\nמודל: ' + (CacheService.getScriptCache().get('kta_aimodel') || model) + '\nתשובת בדיקה: ' + t.slice(0, 60) : '🔴 המודל ' + model + ' לא ענה:\n' + KTA_AI_ERR };
