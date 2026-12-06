@@ -417,7 +417,7 @@ function kta_compose_(it, lang, page) {
   }
   if (it.kashrut) L.push(lang === 'he' ? 'הספקים שלנו: ' + KTA_CFG.SUPPLIERS + '.' : 'Our suppliers: meat – Rav Machpud · poultry & vegetables – Mehadrin · all products Badatz.');
   if (it.address) { L.push('📍 ' + KTA_CFG.ADDRESS); links.push({ t: '🧭 ניווט ב-Waze', u: KTA_CFG.WAZE }); }
-  if (it.hours) L.push(KTA_CFG.HOURS ? '🕒 ' + KTA_CFG.HOURS : (lang === 'he' ? 'לשעות פתיחה מעודכנות: ' : 'Opening hours: ') + KTA_CFG.PHONE);
+  if (it.hours) L.push(lang === 'he' ? '🕒 החנות לא פתוחה באופן קבוע – פתוח בימי חמישי ושישי, או בתיאום מראש בטלפון ' + KTA_CFG.PHONE + '.' : '🕒 We are open on Thursdays and Fridays, or by appointment: ' + KTA_CFG.PHONE);
   if (it.delivery) L.push(KTA_CFG.DELIVERY ? '🚚 ' + KTA_CFG.DELIVERY : (lang === 'he' ? 'לגבי משלוחים – נשמח לתאם בטלפון ' : 'Delivery – please call ') + KTA_CFG.PHONE);
   if (it.human) { L.push((lang === 'he' ? 'אפשר לדבר איתנו: ' : 'Call or WhatsApp: ') + KTA_CFG.PHONE); links.push(kta_waLink_('שלום, אשמח לדבר עם נציג')); }
   if (it.fallback || !L.length) { L.unshift(lang === 'he' ? 'לא בטוח שהבנתי 🙂 אפשר לבחור מהכפתורים, או לשאול אותנו ישירות בוואטסאפ ' + KTA_CFG.PHONE + '.' : "Not sure I got that 🙂 Pick an option or WhatsApp us at " + KTA_CFG.PHONE); links.push(kta_waLink_('שלום')); }
@@ -820,7 +820,7 @@ function kta_askAI_(q, lang) {
     'עובדות בלבד: כתובת ' + KTA_CFG.ADDRESS + '. טלפון/וואטסאפ ' + KTA_CFG.PHONE + '. הזמנה לשבת: ' + KTA_CFG.SHABBAT_URL + '. אירועים ואזכרות: ' + KTA_CFG.EVENT_URL + '.',
     'מחירי שבת: ' + KTA_CFG.SHABBAT_PRICES + ' מחירי אירועים: ' + KTA_CFG.EVENT_PRICES,
     'ספקים: ' + KTA_CFG.SUPPLIERS + '. הזמנה בתוקף רק לאחר אישור טלפוני ותשלום.',
-    KTA_CFG.HOURS ? 'שעות: ' + KTA_CFG.HOURS : 'שעות פתיחה לא ידועות לך – הפנה לטלפון.',
+    'שעות: ' + KTA_HOURS_POLICY,
     KTA_CFG.DELIVERY ? 'משלוחים: ' + KTA_CFG.DELIVERY : 'מדיניות משלוחים לא ידועה לך – הפנה לטלפון.',
     'אסור בשום אופן לכתוב את המילה "כשר" או לטעון שהעסק כשר. בשאלת כשרות – ציין רק את הספקים.',
     'אל תמציא מחירים, מנות, שעות או מבצעים. מה שלא ידוע – הפנה לטלפון. אל תבטיח זמינות.'
@@ -839,7 +839,7 @@ function kta_kb_() {
   }
   const T = KTA_CFG.THU, X = KTA_CFG.KBX || {}, days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
   const live = ['## הגדרות עדכניות (גוברות על כל השאר)',
-    'שעות החנות: ' + (KTA_CFG.HOURS || '⚠ לא ידוע – להפנות לטלפון'),
+    'שעות החנות: ' + KTA_HOURS_POLICY + (KTA_CFG.HOURS ? ' (לשימוש פנימי בלבד, לא לצטט כשעות קבועות: ' + KTA_CFG.HOURS + ')' : ''),
     'מועד אחרון לשבת: ' + KTA_CFG.SHABBAT_DEADLINE,
     'משלוחים (כללי): ' + (KTA_CFG.DELIVERY || '⚠ לא ידוע מעבר למה שכתוב למעלה'),
     'ליל שישי: פעיל ביום ' + days[T.day] + ' מ-' + T.showFrom + ', הזמנות מטופלות ' + T.orderFrom + '–' + T.until + '; משלוח טבריה (רדיוס קרוב) ' + T.near + ' ₪, טבריה עילית ' + T.illit + ' ₪, חופים/מגדל וכדומה – מחיר בטלפון; איסוף עצמי חינם. עכשיו התפריט ' + (kta_thuOpen() ? 'פתוח' : 'סגור') + '.',
@@ -852,6 +852,7 @@ function kta_kb_() {
   return (kb || '⚠ בסיס הידע לא נטען – ענה רק על מה שבטוח והפנה לטלפון.') + '\n\n' + live;
 }
 
+const KTA_HOURS_POLICY = 'החנות לא פתוחה באופן קבוע. פתוח בימי חמישי ובימי שישי, או בתיאום מראש בטלפון 052-5716969. אל תציין שעות פתיחה כלליות.';
 const KTA_SYS_CUSTOMER = [
   'אתה "העוזר של כל טוב" – עוזר ההזמנות באתר של מעדניית כל טוב, בן זכאי 3 טבריה (מול קבר הרמב"ם). טלפון/וואטסאפ 052-5716969. אתה עוזר דיגיטלי; אם שואלים – אמור זאת בפשטות.',
   'תפקיד: לענות על תפריט, מחירים, מינימום, שעות, משלוח ואיסוף, ספקים והזמנות; לאסוף פרטי הזמנה בשיחה ולהעביר לבעל העסק. אתה לא מאשר הזמנה ולא סוגר תשלום.',
