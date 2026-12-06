@@ -699,7 +699,8 @@ function say(text){if(!TTS)return;TTS.cancel();
   const clean=String(text||'').replace(/https?:\/\/\S+/g,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/[•·|]/g,', ').replace(/₪/g,' שקל').replace(/×/g,' כפול ').replace(/\s+/g,' ').trim();
   const vs=TTS.getVoices(),he=vs.find(v=>/^(he|iw)/i.test(v.lang));
   clean.match(/[^.!?\n]{1,220}[.!?\n]?/g)?.forEach(part=>{const u=new SpeechSynthesisUtterance(part);u.lang=lang()==='he'?'he-IL':'en-US';if(he&&lang()==='he')u.voice=he;u.rate=1.05;TTS.speak(u)})}
-function msg(text,who,links){const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
+const HIST=[];
+function msg(text,who,links){if(text&&!owner())HIST.push({r:(who||'b')==='u'?'u':'b',t:String(text).slice(0,800)}),HIST.splice(0,Math.max(0,HIST.length-12));const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   if((who||'b')==='b'&&TTS&&text&&text.length>2){const s=document.createElement('button');s.type='button';s.className='ktaSay';s.textContent='🔊';s.title='הקראה';s.onclick=()=>say(text);d.prepend(s);if(ttsAuto&&owner())setTimeout(()=>say(text),50)}
   (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
@@ -740,7 +741,7 @@ $('ktaForm').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.
   if(mode==='email'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){msg(t('badEmail'));return}call({action:'agentMenu',email:v},'שלום, אשמח לקבל תפריט')}
   else if(mode==='oid'){pend.oid=v;msg(t('askPhone'));setMode('phone')}
   else if(mode==='phone'){call({action:'agentStatus',oid:pend.oid,phone:v},'שלום, אני רוצה לברר על הזמנה '+(pend.oid||''));pend={}}
-  else if(AGENT_API)call({action:'agentAsk',q:v},v);else localAsk(v)});
+  else if(AGENT_API)call({action:'agentAsk',q:v,hist:HIST.slice(0,-1)},v);else localAsk(v)});
 function render(){const L=T[lang()],O=owner();$('ktaBtnT').textContent=L.btn;$('ktaTitle').textContent=O?'🛠 סוכן – מצב מנהל':L.title;$('ktaSub').textContent=O?'פקודות: תפריטים · הזמנות · ליל שישי':L.sub;$('ktaSend').textContent=L.send;
   $('ktaPanel').style.direction=$('ktaIn').style.direction=lang()==='he'?'rtl':'ltr';
   const c=$('ktaChips');c.innerHTML='';(O?OWN.chips:L.chips).forEach(([lab,k])=>{const b=document.createElement('button');b.type='button';b.textContent=lab;b.onclick=()=>chip(k);c.appendChild(b)});setMode(mode)}

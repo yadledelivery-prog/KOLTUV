@@ -38,7 +38,8 @@ const SH = await grab('shabbat/', () => ({
   FIRST_COURSE, SIDES, MAINS, CHOLENT_ADDONS, THIRD_MEAL_MAIN, SALADS, ALC_FIRST, ALC_SIDES, ALC_MAINS, ALC_CHOLENT, ALC_THIRD,
   ALC_SALADS, small: [...SMALL_SALADS_140], s270: SALAD_SIZE_270_PRICE, s140: SALAD_SIZE_140_PRICE, herring: HERRING_NAME, herringP: HERRING_PRICE_140,
   tiers: [[4, 7], [8, 25], [26, 70]].map(([a, b]) => [a, b, tierPrice(a)]), firstFee: FIRST_COURSE_EXTRA_FEE, mainFee: MAIN_EXTRA_FEE,
-  img: (typeof PHOTOS !== 'undefined' && (PHOTOS.t043 || PHOTOS.spread)) || ''
+  img: (typeof PHOTOS !== 'undefined' && (PHOTOS.t043 || PHOTOS.spread)) || '',
+  deliveryFee: DELIVERY_FEE, cutDay: ORDER_CUTOFF_DAY, cutHour: ORDER_CUTOFF_HOUR, saladExtra: SALAD_EXTRA_PRICE
 }));
 const EV = await grab('', () => ({ CFG, FISH_ALL, MEAT_ALL, UPGRADES, logo: (document.querySelector('header img') || {}).src || '', img: (IMG.fish_grill || IMG.schnitzel || '') }));
 const TH = await grab('thursday/?preview=1', () => ({ CHOLENT, ADDS, DRINKS, DEAL, KUGELS, CONF, img: getComputedStyle(document.querySelector('.top')).getPropertyValue('--hero').replace(/^\s*url\(["']?|["']?\)\s*$/g, '') }));
@@ -158,6 +159,49 @@ for (const m of MENUS) {
   await pr.screenshot({ path: path.join(OUT, m.key + '.png'), fullPage: true, scale: 'device' });
   console.log('✓', m.key);
 }
+// בסיס ידע לסוכן (טקסט) – נבנה מאותם נתונים, כדי שהסוכן יצטט מחירים זהים לאתר
+function kb() {
+  const S = SH, C = EV.CFG, T = TH, L = [];
+  const p = it => it.price500 ? it.price500 + ' ₪ (כלי 500 מ"ל)' : it.price100 ? it.price100 + ' ₪ ל-100 גרם' + (it.weights ? ' (מגשים ' + it.weights.join('/') + ' גרם)' : '') : it.unitType === 'g100' ? it.price + ' ₪ ל-100 גרם' : it.price + ' ₪' + (it.oldPrice ? ' (במקום ' + it.oldPrice + ')' : '') + (it.unitLabel && it.unitLabel !== 'מנה' ? ' ל' + it.unitLabel : '') + (it.grams ? ', כ-' + it.grams + ' גרם' : '');
+  const nm = it => it.name + (it.variants ? ' (' + it.variants.join(' / ') + ')' : '');
+  const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  L.push('# בסיס ידע – מעדניית כל טוב (נוצר אוטומטית מהאתר ב-' + today + ')');
+  L.push('עסק: מעדניית כל טוב, בן זכאי 3, טבריה (מול קבר הרמב"ם). טלפון/וואטסאפ 052-5716969.');
+  L.push('ספקים (לשאלות כשרות – לצטט רק זאת): בשר – רב מחפוד · עוף וירקות – מהדרין · כל המוצרים בד"ץ.');
+  L.push('הזמנה נכנסת לתוקף רק אחרי אישור טלפוני ותשלום.');
+  L.push('');
+  L.push('## מסלול 1 – שבת (קישור: ' + SITE + 'shabbat/)');
+  L.push('סגירת הזמנות: עד יום ' + days[S.cutDay] + ' בשעה ' + S.cutHour + ':00 לשבת הקרובה.');
+  L.push('איסוף: כל חמישי 10:00–01:00 (מאושר). בטופס מופיעה גם אפשרות שישי בבוקר 08:00–15:00 – לאשר בטלפון לפני שמבטיחים.');
+  L.push('משלוח לשבת: תוספת ' + S.deliveryFee + ' ₪, בטבריה והסביבה הקרובה עד מרחק וולט. מעבר לכך – רק בתיאום מראש בטלפון.');
+  L.push('שבת קומפלט – מחיר לסועד: ' + S.tiers.map(([a, b, x]) => a + '–' + b + ' סועדים ' + x + ' ₪').join(' · ') + '. מינימום 4 סועדים. מעל 70 – רק בטלפון.');
+  L.push('בקומפלט: מנה ראשונה, מנה עיקרית, תוספות, סלטים (2 לסועד בסעודה העיקרית, 0.75 לסועד בסעודה שלישית), צ\'ולנט עם תוספות, סעודה שלישית. סלט נוסף: ' + S.saladExtra + ' ₪.');
+  L.push('קומפלט – מנה ראשונה לבחירה: ' + S.FIRST_COURSE.map(x => nm(x) + (x.extraPerPortion ? ' (+' + x.extraPerPortion + ' ₪ למנה)' : '')).join(', ') + '. מנה ראשונה נוספת: ' + S.firstFee + ' ₪ למנה.');
+  L.push('קומפלט – מנה עיקרית: ' + S.MAINS.map(x => nm(x) + (x.extraPerPortion ? ' (+' + x.extraPerPortion + ' ₪ למנה)' : '')).join(', ') + '. מנה עיקרית נוספת: ' + S.mainFee + ' ₪.');
+  L.push('קומפלט – תוספות: ' + S.SIDES.map(nm).join(', ') + '. צ\'ולנט – תוספות: ' + S.CHOLENT_ADDONS.map(nm).join(', ') + '. סעודה שלישית: ' + S.THIRD_MEAL_MAIN.map(nm).join(', ') + '.');
+  [['בחירה חופשית – מנה ראשונה', S.ALC_FIRST], ['בחירה חופשית – מנה עיקרית', S.ALC_MAINS], ['בחירה חופשית – תוספות', S.ALC_SIDES], ['בחירה חופשית – צ\'ולנט ותוספות', S.ALC_CHOLENT], ['בחירה חופשית – סעודה שלישית ומאפים', S.ALC_THIRD]]
+    .forEach(([h, a]) => L.push(h + ': ' + a.map(x => nm(x) + ' ' + p(x)).join(' · ')));
+  L.push('סלטים (בחירה חופשית): כלי 270 מ"ל ' + S.s270 + ' ₪ – ' + S.ALC_SALADS.filter(n => n !== S.herring && !S.small.includes(n)).join(', ') + '. כלי 140 מ"ל ' + S.s140 + ' ₪ – ' + S.ALC_SALADS.filter(n => S.small.includes(n)).join(', ') + '. ' + S.herring + ' 140 מ"ל ' + S.herringP + ' ₪.');
+  L.push('');
+  L.push('## מסלול 2 – אירועים: אזכרה, ברית, קידוש, שבת חתן (קישור: ' + SITE + ')');
+  C.packages.forEach(k => L.push(k.name + ': ' + k.price + ' ₪ למנה. כולל: ' + k.incl.join('; ') + '.'));
+  L.push('מחיר מלא מ-' + C.fullFrom + ' מנות. פחות מ-' + C.fullFrom + ': תוספת ' + C.smallPct + '% (' + C.packages.map(k => k.name + ' ' + (k.price * (1 + C.smallPct / 100)).toFixed(2) + ' ₪').join(', ') + '). מינימום מוחלט ' + C.hardMin + ' סועדים.');
+  L.push('דוגמה: 45 סועדים, מנת דג: 45 × ' + (C.packages[0].price * (1 + C.smallPct / 100)).toFixed(2) + ' = ' + (45 * C.packages[0].price * (1 + C.smallPct / 100)).toFixed(2) + ' ₪, לפני לחמניות, שירותים והובלה.');
+  L.push('לחמניות/מזונות: ' + C.breadPrice + ' ₪ ליחידה. הזמנה לפחות ' + C.leadDays + ' ימים מראש. אין אספקה בשבת. אספקה ' + C.openHour + '–' + C.closeHour + ', בשישי עד ' + C.fridayLast + '. מקדמה ' + C.depositPct + '% (ביט 052-5716969), יתרה באספקה. הובלה בתוספת תשלום: טבריה והסביבה הקרובה עד מרחק וולט – במחיר הרגיל (הסכום לא מופיע באתר – בטלפון); מעבר לכך בתיאום. איסוף עצמי מבן זכאי 3.');
+  L.push('מנות דג: ' + EV.FISH_ALL.slice(0, 3).map(f => f[0]).join(', ') + '. מנות בשר: ' + EV.MEAT_ALL.map(f => f[0]).join(', ') + '. שדרוגים (מחיר בטלפון): ' + EV.UPGRADES.map(f => f[0]).join(', ') + '.');
+  L.push('סלטים לבחירה: ' + C.salads.join(', ') + '. תוספות לבחירה: ' + C.sides.map(x => x[0]).join(', ') + '. שירותים (מחיר באישור): ' + C.services.join(', ') + '.');
+  L.push('');
+  L.push('## מסלול 3 – ליל שישי, צ\'ולנט וקוגלים בחמישי בערב (קישור: ' + SITE + 'thursday/)');
+  L.push('צ\'ולנט: ' + T.CHOLENT.map(i => i.n + ' ' + i.p + ' ₪').join(' · ') + '.');
+  L.push(T.DEAL.n + ': ' + T.DEAL.p + ' ₪ – 3 ק"ג צ\'ולנט, חצי ק"ג בשר, ' + T.DEAL.kug + ' מנות קוגל לבחירה (' + T.KUGELS.map(k => k[1]).join(' / ') + '), 4 לחמניות או חלה, טחינה וסחוג, ' + T.DEAL.sal + ' סלטים לבחירה, בקבוק שתייה גדול.');
+  L.push('תוספות: ' + T.ADDS.map(i => i.n + (i.d ? ' (' + i.d + ')' : '') + ' ' + i.p + ' ₪').join(' · ') + '.');
+  L.push('שתייה: ' + T.DRINKS.map(i => i.n + ' ' + i.p + ' ₪').join(' · ') + '.');
+  L.push('ליל שישי – משלוח מעבר לטווח וולט: רק בתיאום מראש. (שעות הפעילות ומחירי המשלוח – בהגדרות העדכניות למטה.)');
+  return L.join('\n');
+}
+fs.writeFileSync(path.join(OUT, 'kb.txt'), kb());
+console.log('✓ kb.txt');
+
 // דף אינדקס קטן
 fs.writeFileSync(path.join(OUT, 'index.html'), `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>תפריטים להורדה · כָּל טוּב</title>
 <style>body{font-family:Arial,sans-serif;background:#F6F1EC;margin:0;padding:16px;color:#2B1810}h1{color:#7A1F2B}a{display:block;margin:8px 0;padding:14px;background:#fff;border:1px solid #E7DBD6;border-radius:12px;color:#7A1F2B;font-weight:700;text-decoration:none}</style></head><body>
