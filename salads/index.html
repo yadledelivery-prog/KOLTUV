@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>לוח סלטים · כָּל טוּב</title>
+<meta name="theme-color" content="#075E54">
+<link rel="icon" href="../agent/icon-192.png"><link rel="apple-touch-icon" href="../agent/icon-192.png">
+<style>
+:root{--ok:#2e7d32;--okb:#e8f5e9;--warn:#b26a00;--warnb:#fff4d6;--bad:#c62828;--badb:#fde7e9;--ink:#1f2328;--soft:#5f6b73;--line:#e3e6e8;--g:#075E54}
+*{box-sizing:border-box}body{margin:0;font-family:Assistant,Arial,sans-serif;background:#f3f5f6;color:var(--ink)}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.3rem;flex:1}header small{display:block;font-weight:400;opacity:.85;font-size:.85rem}
+button{font:inherit;cursor:pointer}
+.hb{border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.15);color:#fff;font-weight:700}
+.hb.add{background:#25D366}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 14px;font-size:.9rem;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:5px;vertical-align:-1px;background:var(--c)}
+main{padding:0 12px 90px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:#fff;border-radius:14px;padding:14px;border-right:8px solid var(--c);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card.ok{--c:var(--ok)}.card.warn{--c:#f0a400;background:var(--warnb)}.card.bad{--c:var(--bad);background:var(--badb)}
+.card h2{margin:0 0 4px;font-size:1.35rem}
+.big{font-size:1.15rem;font-weight:800}
+.meta{color:var(--soft);font-size:.92rem;margin:4px 0}
+.badge{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;font-weight:800;font-size:.95rem;color:#fff;background:var(--c)}
+.card.warn .badge{color:#5a3a00;background:#ffd54f}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700}
+.acts .thr{color:var(--bad)}
+.inl{display:flex;gap:6px;margin-top:8px}.inl input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:16px}
+.inl button{border:0;border-radius:10px;padding:8px 12px;background:var(--g);color:#fff;font-weight:700}
+.empty{grid-column:1/-1;text-align:center;color:var(--soft);padding:40px}
+#login,#form{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:14px}
+#login.on,#form.on{display:flex}
+.box{background:#fff;border-radius:16px;padding:18px;width:min(440px,100%);max-height:94vh;overflow:auto}
+.box h3{margin:0 0 10px;color:var(--g)}
+label{display:block;font-weight:700;margin:10px 0 4px}
+.box input,.box select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.quick button{border:1px solid var(--line);background:#f7f7f7;border-radius:999px;padding:6px 10px}
+.expShow{margin-top:6px;font-weight:800;color:var(--g)}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.go{width:100%;margin-top:14px;border:0;border-radius:12px;padding:13px;background:var(--g);color:#fff;font-weight:800;font-size:1.05rem}
+.x{float:left;border:0;background:none;font-size:24px;color:var(--soft)}
+.err{color:var(--bad);font-weight:700;margin-top:8px;min-height:1em}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;display:none;z-index:30}
+@media print{header .hb,.acts,.legend,#toast{display:none!important}body{background:#fff}main{display:block}.card{break-inside:avoid;box-shadow:none;border:1px solid #999;border-right:8px solid var(--c);margin:0 0 6px;padding:8px}.card h2{font-size:1.1rem}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥗 לוח סלטים<small id="sub">כָּל טוּב · מה יוצר ומתי פג תוקף</small></h1>
+  <button class="hb add" id="addBtn">＋ אצווה</button>
+  <button class="hb" id="refBtn" title="רענון">⟳</button>
+  <button class="hb" onclick="print()" title="הדפסה">🖨️</button>
+</header>
+<div class="legend"><span style="--c:var(--ok)">בתוקף</span><span style="--c:#f0a400">נשארו יומיים או פחות</span><span style="--c:var(--bad)">פג תוקף – לא להגיש</span></div>
+<main id="list"><div class="empty">טוען…</div></main>
+
+<div id="login"><div class="box">
+  <h3>כניסת צוות</h3>
+  <label for="code">קוד צוות</label><input id="code" type="password" inputmode="numeric" autocomplete="off">
+  <div class="err" id="lerr"></div>
+  <button class="go" id="lgo">כניסה</button>
+</div></div>
+
+<div id="form"><div class="box">
+  <button class="x" id="fx" aria-label="סגור">×</button><h3>אצווה חדשה</h3>
+  <label for="fn">סלט</label><input id="fn" list="names" placeholder="בחרו או הקלידו">
+  <datalist id="names"></datalist>
+  <div class="row2">
+    <div><label for="fq">כמות</label><input id="fq" type="number" min="1" inputmode="numeric"></div>
+    <div><label for="fu">יחידה</label><select id="fu"><option>קופסאות</option><option>קופסאות 270</option><option>קופסאות 140</option><option>קופסאות 500</option><option>ק"ג</option><option>מגשים</option><option>יח'</option></select></div>
+  </div>
+  <label for="fd">תאריך ייצור</label><input id="fd" type="date">
+  <label for="fe">פג תוקף בתאריך (חובה)</label><input id="fe" type="date">
+  <div class="quick" id="quick"></div>
+  <div class="expShow" id="expShow"></div>
+  <label for="fb">מי הכין (לא חובה)</label><input id="fb" maxlength="30">
+  <div class="err" id="ferr"></div>
+  <button class="go" id="fgo">שמירה</button>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec';
+const SITE_SALADS=["חומוס", "טחינה ירוקה", "כרוב בסגנון אסייתי", "טבולה", "תמניאדה (עגבניות+חריף+טחינה)", "חציל בצ'ילי מתוק", "מטבוחה", "חציל מטוגן מרוקאי", "קולסלאו", "תפו\"א במיונז", "פלפלים קלויים", "חמוצים של הפלאפל (טורשי)", "סלק רענן עם סלרי", "חמוצי הבית", "חציל בטעם כבד", "חציל על האש במיונז", "גזר מרוקאי", "ברוקולי וחברים", "סלט טונה במיונז", "סלט ביצים", "סלט אבוקדו", "טחינה", "סחוג", "גרגרי חומוס", "פלפל חריף", "סלט אוליביה", "הערינג", "כרוב לבן", "תמניאדה"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let KEY=(()=>{try{return localStorage.getItem('kta_staff')||localStorage.getItem('bon_key')||''}catch(e){return ''}})();
+let names=[],busy=false;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+function api(o){o.key=KEY;const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
+  return fetch(API,{method:'POST',body:JSON.stringify(o),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(tm))}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const il=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const short=s=>String(s).slice(0,5);
+function badge(n){return n<0?'פג לפני '+(-n)+(n===-1?' יום':' ימים'):n===0?'היום יום אחרון!':n===1?'פג מחר':'נשארו '+n+' ימים'}
+function render(r){
+  $('sub').textContent='כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+  names=[...new Set([...(r.names||[]),...SITE_SALADS])];$('names').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
+  if(!r.rows.length){$('list').innerHTML='<div class="empty">אין סלטים פתוחים ברשימה. לחצו "＋ אצווה" כדי להוסיף.</div>';return}
+  $('list').innerHTML=r.rows.map(x=>{const cls=x.daysLeft<0?'bad':x.daysLeft<=2?'warn':'ok';
+    return '<div class="card '+cls+'" data-id="'+esc(x.id)+'"><h2>'+esc(x.name)+'</h2><div class="big">'+x.left+(x.left!==x.qty?' / '+x.qty:'')+' '+esc(x.unit)+'</div>'+
+    '<div class="meta">יוצר '+short(x.date)+' · תקף עד <b>'+esc(x.exp)+'</b></div><span class="badge">'+badge(x.daysLeft)+'</span>'+
+    '<div class="acts"><button data-a="left">עדכן כמה נשאר</button><button data-a="thr" class="thr">נזרק</button></div><div class="slot"></div></div>'}).join('')}
+function load(){if(!KEY){$('login').classList.add('on');return}if(busy)return;busy=true;
+  api({action:'agentBoard'}).then(r=>{busy=false;if(r.auth===false){KEY='';try{localStorage.removeItem('kta_staff')}catch(e){};$('lerr').textContent=r.text;$('login').classList.add('on');return}
+    if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>{busy=false;toast('אין חיבור לשרת – מנסה שוב בעוד דקה')})}
+$('lgo').onclick=()=>{KEY=$('code').value.trim();if(!KEY)return;$('lerr').textContent='';
+  api({action:'agentBoard'}).then(r=>{if(!r.ok){$('lerr').textContent=r.text||'קוד שגוי';KEY='';return}try{localStorage.setItem('kta_staff',KEY)}catch(e){}$('login').classList.remove('on');render(r)}).catch(()=>$('lerr').textContent='אין חיבור לשרת')};
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('lgo').click()});
+$('refBtn').onclick=load;
+/* פעולות על כרטיס */
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const card=b.closest('.card'),id=card.dataset.id,slot=card.querySelector('.slot');
+  if(b.dataset.a==='left'){slot.innerHTML='<div class="inl"><input type="number" min="0" inputmode="numeric" placeholder="כמה נשאר עכשיו?"><button data-a="saveLeft">שמירה</button></div>';slot.querySelector('input').focus();return}
+  if(b.dataset.a==='thr'){slot.innerHTML='<div class="inl"><span style="flex:1;align-self:center;font-weight:700">לסמן שכל מה שנשאר נזרק?</span><button data-a="okThr" style="background:var(--bad)">כן, נזרק</button></div>';return}
+  if(b.dataset.a==='saveLeft'){const v=slot.querySelector('input').value;if(v==='')return;b.disabled=true;
+    api({action:'agentBoardLeft',id,left:Number(v),by:by()}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast('עודכן ✓')}).catch(()=>toast('לא נשמר – אין חיבור'))}
+  if(b.dataset.a==='okThr'){b.disabled=true;api({action:'agentBoardLeft',id,thrown:true,by:by()}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast('סומן כנזרק')}).catch(()=>toast('לא נשמר – אין חיבור'))}
+});
+/* טופס אצווה */
+const by=()=>{try{return localStorage.getItem('kta_by')||''}catch(e){return ''}};
+function showExp(){const d=$('fd').value,e=$('fe').value;if(!e){$('expShow').textContent='';return}
+  const n=Math.round((new Date(e)-new Date(d||iso(new Date())))/864e5);$('expShow').textContent='תקף עד '+il(e)+' ('+n+' ימים מהייצור)'}
+$('addBtn').onclick=()=>{$('fn').value='';$('fq').value='';$('fd').value=iso(new Date());$('fe').value='';$('fb').value=by();$('ferr').textContent='';showExp();$('form').classList.add('on');$('fn').focus()};
+$('fx').onclick=()=>$('form').classList.remove('on');
+$('quick').innerHTML=[3,5,7,10,14,21].map(n=>'<button type="button" data-n="'+n+'">+'+n+' ימים</button>').join('');
+$('quick').onclick=e=>{const n=e.target.dataset.n;if(!n)return;const d=new Date($('fd').value||iso(new Date()));d.setDate(d.getDate()+Number(n));$('fe').value=iso(d);showExp()};
+$('fe').oninput=$('fd').oninput=showExp;
+$('fgo').onclick=()=>{const name=$('fn').value.trim(),qty=Number($('fq').value),e=$('fe').value,d=$('fd').value;
+  if(!name)return $('ferr').textContent='בחרו סלט';if(!(qty>0))return $('ferr').textContent='כמות חסרה';if(!e)return $('ferr').textContent='חובה לבחור תאריך תפוגה';
+  if(d&&e<d)return $('ferr').textContent='התפוגה לפני תאריך הייצור';
+  try{localStorage.setItem('kta_by',$('fb').value.trim())}catch(x){}
+  $('fgo').disabled=true;$('fgo').textContent='שומר…';
+  api({action:'agentBoardAdd',name,qty,unit:$('fu').value,date:il(d),exp:il(e),by:$('fb').value.trim()}).then(r=>{$('fgo').disabled=false;$('fgo').textContent='שמירה';
+    if(!r.ok)return $('ferr').textContent=r.text||'שגיאה';$('form').classList.remove('on');render(r);toast('נוסף ✓ '+name)}).catch(()=>{$('fgo').disabled=false;$('fgo').textContent='שמירה';$('ferr').textContent='לא נשמר – אין חיבור'})};
+load();setInterval(load,60000);
+</script>
+</body>
+</html>

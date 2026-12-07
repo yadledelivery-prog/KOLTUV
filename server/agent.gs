@@ -48,6 +48,7 @@ const KTA_CFG = {
    עמודה A = שם ההגדרה, עמודה B = ערך. שורה ריקה = ברירת המחדל מלמעלה.
    שעות: חורף/קיץ מתחלפות אוטומטית לפי שעון קיץ בישראל. */
 const KTA_SETTINGS = [
+  ['קוד צוות', '', 'STAFF_KEY', 'קוד לעובדים – לדף "לוח סלטים" (צפייה והוספת אצוות). שונה מקוד המנהל'],
   ['קוד מנהל', '', 'ADMIN_KEY', 'סודי! לאישור הזמנות, מדפסת המטבח ופקודות לסוכן (מספרים, 6+ ספרות)'],
   ['שעות פעילות – חורף', '', 'HOURS_W', 'לדוגמה: א׳–ה׳ 8:00–20:00 · שישי 7:00 עד שעתיים לפני כניסת שבת'],
   ['שעות פעילות – קיץ', '', 'HOURS_S', 'מתחלף אוטומטית עם שעון קיץ'],
@@ -101,6 +102,7 @@ function kta_loadSettings_() {
   if (map.EMAIL_DAILY_CAP) KTA_CFG.EMAIL_DAILY_CAP = Number(map.EMAIL_DAILY_CAP) || KTA_CFG.EMAIL_DAILY_CAP;
   KTA_CFG.EMAIL_ON = !/^(לא|no|false|0)$/i.test(map.EMAIL_ON || 'כן');
   KTA_CFG.ADMIN_KEY = map.ADMIN_KEY || '';
+  KTA_CFG.STAFF_KEY = map.STAFF_KEY || '';
   KTA_CFG.GEMINI_KEY = map.GEMINI_KEY || '';
   KTA_CFG.AI_MODEL_SET = map.AI_MODEL_SET || 'אוטומטי';
   KTA_CFG.PROD_URL = map.PROD_URL || '';
@@ -214,7 +216,7 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd)$/.test(o.action || '')) return null;
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft)$/.test(o.action || '')) return null;
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -223,6 +225,14 @@ function kta_handle(e) {
     const lang = o.lang === 'he' || !o.lang ? 'he' : 'en';
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
+    if (/^agentBoard/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+      const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
+      if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
+      const staff = String(KTA_CFG.STAFF_KEY || '').trim(), k = String(o.key || '').trim();
+      if (!k || !((staff && k === staff) || kta_isOwnerKey_(k))) { c.put('kta_badstaff', String(bad + 1), 900); return kta_json_({ ok: false, auth: false, text: staff ? 'קוד צוות שגוי.' : 'לא הוגדר "קוד צוות" בלשונית הגדרות.' }); }
+      KTA_WHO = kta_isOwnerKey_(k) ? 'מנהל' : 'צוות';
+      return kta_json_(kta_board_(o));
+    }
     if (o.action === 'agentCmd') {
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badkey') || 0);
       if (bad > 10) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות).' });
@@ -583,7 +593,7 @@ const KTA_SET_ALIASES = [
   [/מחיר.*שבת/, 'מחירי שבת'], [/מחיר.*אירוע/, 'מחירי אירועים'], [/כתובת/, 'כתובת'], [/טלפון/, 'טלפון'],
   [/ליל שישי.*(מוצג|נפתח)/, 'ליל שישי – מוצג משעה'], [/ליל שישי.*(מטופל|משלוחים מ)/, 'ליל שישי – הזמנות מטופלות משעה'], [/ליל שישי.*עד/, 'ליל שישי – עד שעה']
 ];
-const KTA_SET_LOCKED = ['קוד מנהל', 'מפתח Gemini (בינה מלאכותית)'];   // לא מתעדכנים מהצ'אט – רק בגיליון
+const KTA_SET_LOCKED = ['קוד מנהל', 'קוד צוות', 'מפתח Gemini (בינה מלאכותית)'];   // לא מתעדכנים מהצ'אט – רק בגיליון
 function kta_matchSetting_(t) {
   const waze = t.match(/https?:\/\/(?:www\.)?waze\.com\/\S+/i);
   if (waze) return { name: 'קישור Waze', value: waze[0] };
@@ -795,6 +805,33 @@ function kta_prod_(t) {
     '⏳ עומד לפוג עד ' + kta_d2s_(next7) + ':' + (exp.length ? '\n' + exp.map(r => '• ' + r.name + ' ' + r.left + ' – עד ' + r.exp + kta_expTag_(r.exp, today)).join('\n') : ' אין')].join('\n');
   return { ok: true, text: text, links: [{ t: '📤 שליחה לקבוצת ההנהלה בוואטסאפ', u: 'https://wa.me/?text=' + encodeURIComponent(text) }] };
 }
+/* ---- לוח סלטים לצוות ---- */
+function kta_board_(o) {
+  const today = kta_today_();
+  if (o.action === 'agentBoardAdd') {
+    const name = String(o.name || '').trim().slice(0, 60), qty = Number(o.qty), unit = String(o.unit || 'קופסאות').slice(0, 20);
+    const d = o.date ? kta_s2d_(o.date) : today, exp = o.exp ? kta_s2d_(o.exp) : null;
+    if (!name || !(qty > 0)) return { ok: false, text: 'חסר שם סלט או כמות.' };
+    if (!exp) return { ok: false, text: 'חובה לבחור תאריך תפוגה.' };
+    if (exp < d) return { ok: false, text: 'תאריך התפוגה לפני תאריך הייצור.' };
+    const sh = kta_prodSheet_(), id = 'P' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss');
+    sh.appendRow([id, kta_d2s_(d), name, qty, unit, Math.round((exp - d) / 86400000), kta_d2s_(exp), 0, qty, kta_d2s_(new Date()), (KTA_WHO === 'צוות' ? 'נוסף ע"י צוות' : '') + (o.by ? ' · ' + String(o.by).slice(0, 30) : '')]);
+    kta_logRow_('לוח סלטים', String(o.by || ''), 'ייצור', name + ' ' + qty, kta_d2s_(exp));
+  }
+  if (o.action === 'agentBoardLeft') {
+    const { sh, rows } = kta_prodRows_(), r = rows.find(x => x.id === String(o.id));
+    if (!r) return { ok: false, text: 'האצווה לא נמצאה (אולי נמחקה).' };
+    const left = o.thrown ? 0 : Math.max(0, Math.min(r.qty, Number(o.left)));
+    if (!o.thrown && !(Number(o.left) >= 0)) return { ok: false, text: 'כמות לא תקינה.' };
+    sh.getRange(r.row, 8, 1, 4).setValues([[o.thrown ? r.sold : r.qty - left, left, kta_d2s_(new Date()), o.thrown ? ((r.note ? r.note + ' · ' : '') + 'נזרק ' + r.left + ' ב-' + kta_d2s_(new Date())) : r.note]]);
+    kta_logRow_('לוח סלטים', String(o.by || ''), o.thrown ? 'נזרק' : 'עדכון', r.name, o.thrown ? 'נזרק ' + r.left : 'נשאר ' + left);
+  }
+  const { rows } = kta_prodRows_();
+  const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+  return { ok: true, rows: list, today: kta_d2s_(today), names: [...new Set(rows.map(r => r.name))] };
+}
+
 function kta_expTag_(exp, today) { const d = Math.round((kta_s2d_(exp) - today) / 86400000); return d < 0 ? ' ❌ פג' : d <= 2 ? ' ⚠️ עוד ' + d + ' ימים' : ''; }
 
 function kta_orders_() {
