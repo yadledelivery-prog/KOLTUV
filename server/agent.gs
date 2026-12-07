@@ -713,9 +713,9 @@ function kta_prodRows_() {
 function kta_prodParse_(t, known) {
   if (kta_aiKey_()) {
     const sys = ['אתה מפענח הודעות ייצור/מכירה של סלטים במעדנייה. היום: ' + kta_nowIL_() + '.',
-      'החזר JSON בלבד: {"op": "add"|"sold"|"list"|"summary"|"unclear", "items": [{"name": string, "qty": number|null, "unit": string, "date": "dd.MM.yyyy"|null, "days": number|null}], "question": string}',
+      'החזר JSON בלבד: {"op": "add"|"sold"|"list"|"summary"|"unclear", "items": [{"name": string, "qty": number|null, "unit": string, "date": "dd.MM.yyyy"|null, "days": number|null, "exp": "dd.MM.yyyy"|null}], "question": string}',
       'add = יוצר/הוכן; sold = נמכר; list = מה ברשימה/מלאי/מה נשאר; summary = סיכום שבועי/להנהלה.',
-      'אל תמציא: כמות, תאריך או ימי חיים שלא נאמרו → null. תאריך "היום"/"אתמול" → המר לתאריך. ימי חיים "שבועיים" = 14.',
+      'אל תמציא: כמות, תאריך, ימי חיים או תאריך תפוגה שלא נאמרו → null. "תוקף עד 20.12" → exp. תאריך "היום"/"אתמול" → המר לתאריך. ימי חיים "שבועיים" = 14.',
       'השתמש בשם המדויק מהרשימה הקיימת אם זה אותו סלט: ' + known.join(', '),
       'אם ההודעה לא ברורה → op "unclear" ושאלה קצרה בעברית ב-question.'].join('\n');
     const raw = kta_gemini_(sys, t.replace(/^ייצור:\s*/, ''), true, 800);
@@ -723,11 +723,14 @@ function kta_prodParse_(t, known) {
   }
   const op = /נמכר|מכרנו|מכרתי/.test(t) ? 'sold' : /סיכום/.test(t) ? 'summary' : /יוצר|ייצרתי|ייצרנו|הכנתי|הכנו/.test(t) ? 'add' : 'list';
   const days = (t.match(/(\d+)\s*(ימים|יום)/) || [])[1] || (/שבועיים/.test(t) ? 14 : /שלושה שבועות|3 שבועות/.test(t) ? 21 : null);
+  const EXP_RE = /[-–]?\s*(?:תוקף|תקף|פג)\s*(?:עד)?\s*(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?)/;
+  const expM = t.match(EXP_RE);
   const items = [];
-  t.replace(/^.*?:/, '').replace(/[-–]\s*מחזיק.*$/, '').split(/[,،\n]|\sו(?=[א-ת])/).forEach(part => {
+  t.replace(/^.*?:/, '').replace(EXP_RE, '').replace(/[-–]?\s*מחזיק.*$/, '').split(/[,،\n]|\sו(?=[א-ת])/).forEach(part => {
     const m = part.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*([א-ת"']*)$/) || part.trim().match(/^(\d+(?:\.\d+)?)\s*([א-ת"']*)\s+(.+)$/);
     if (m) { const num = /^\d/.test(m[1]) ? m[1] : m[2]; const nm = /^\d/.test(m[1]) ? m[3] : m[1]; items.push({ name: nm.trim(), qty: Number(num), unit: (/^\d/.test(m[1]) ? m[2] : m[3]) || 'קופסאות', date: null, days: days ? Number(days) : null }); }
   });
+  if (expM) items.forEach(i => { i.exp = expM[1]; });
   return { op, items, question: '' };
 }
 
@@ -743,10 +746,15 @@ function kta_prod_(t) {
     const missing = [], added = [];
     p.items.forEach(it => {
       if (!it.qty) { missing.push('כמה ' + it.name + ' יוצר?'); return; }
-      let days = it.days, note = '';
-      if (!days) { const prev = rows.filter(r => r.name === it.name && r.days).pop(); if (prev) { days = prev.days; note = 'ימי חיים לפי הייצור הקודם'; } }
-      if (!days) { missing.push('כמה ימים מחזיק ' + it.name + '?'); return; }
-      const d = it.date ? kta_s2d_(it.date) : today, exp = new Date(d.getTime() + days * 86400000);
+      const d = it.date ? kta_s2d_(it.date) : today, note = '';
+      let exp = it.exp ? kta_s2d_(it.exp) : (it.days ? new Date(d.getTime() + it.days * 86400000) : null);
+      if (!exp) {   // אין ברירת מחדל: כל אצווה צריכה תוקף שאתה קובע
+        const prev = rows.filter(r => r.name === it.name && r.days).pop();
+        missing.push('מה התוקף של ' + it.name + '? (כתוב "תוקף עד dd.mm" או "מחזיק X ימים"' + (prev ? '; בפעם הקודמת: ' + prev.days + ' ימים' : '') + ')');
+        return;
+      }
+      if (exp < d) { missing.push('תאריך התפוגה של ' + it.name + ' (' + kta_d2s_(exp) + ') לפני תאריך הייצור – בדוק'); return; }
+      const days = Math.round((exp - d) / 86400000);
       const id = 'P' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss') + added.length;
       sh.appendRow([id, kta_d2s_(d), it.name, it.qty, it.unit || 'קופסאות', days, kta_d2s_(exp), 0, it.qty, kta_d2s_(new Date()), note]);
       added.push('• ' + it.name + ': ' + it.qty + ' ' + (it.unit || 'קופסאות') + ' · יוצר ' + kta_d2s_(d) + ' · תקף עד ' + kta_d2s_(exp) + (note ? ' (' + note + ')' : ''));
