@@ -504,6 +504,11 @@ const KTA_HELP = [
   '• נתח הזמנה W123456 – מה לבשל וכמה חומר גלם להזמנה',
   '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי המתכונים בגיליון הייצור)',
   '• בדיקת מתכונים – מאיפה הסוכן קורא מתכונים',
+  '🥗 מעקב ייצור סלטים (נשמר בגיליון, לשונית "מעקב ייצור"):',
+  '• יוצר: חומוס 20 קופסאות, מטבוחה 15 – מחזיק 14 יום',
+  '• נמכר: חומוס 12, מטבוחה 5',
+  '• מה ברשימה / מלאי סלטים',
+  '• סיכום שבועי – להעברה לקבוצת ההנהלה',
   '• עדכן שעות חורף: א׳–ה׳ 8:00–20:00 · או שלח קישור Waze חדש',
   '💡 עם "מפתח Gemini" בלשונית הגדרות – אפשר לכתוב גם במשפטים חופשיים'
 ].join('\n');
@@ -544,6 +549,7 @@ function kta_ownerCmd_(q, ch, depth) {
   }
   else if (/^(נתח|ניתוח|מה לבשל ל|מה צריך ל)\s*(ה)?הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) r = kta_analyzeOrder_(t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1]);
   else if (/^(בדיקת|בדוק)\s+מתכונים/.test(t)) r = { ok: true, text: kta_recipesText_(true).info };
+  else if (KTA_PROD_RE.test(t)) r = kta_prod_(t);
   else if (/^(הכנות|רשימת הכנות|מה לבשל|מה מבשלים|תכנון בישול)/.test(t)) r = kta_prepList_(t);
   else if (/^מטבח\s+/.test(t) || /כמה\s+(אורז|שמן|מלח|מים|קמח|ביצים|בשר|עוף|תפו|סוכר)|^כמה\s+.{2,40}(צריך|דרוש|ל-?\s*\d)|חומר(י)? גלם|לקנות לשבת|מה (צריך|לקנות)|מתכון|מתכונים של/.test(t)) r = kta_kitchenAI_(t.replace(/^מטבח\s+/, ''));
   else if (kta_searchTerm_(t)) r = kta_searchOrders_(kta_searchTerm_(t));
@@ -605,6 +611,7 @@ function kta_ownerAI_(t, ch) {
     'cmd – אחת מהפקודות האלה בדיוק (מלא את החלקים בסוגריים): "עזרה", "הגדרות", "הזמנות ממתינות", "הזמנות היום", "הזמנה <מספר>", "חפש הזמנה <שם או טלפון>", "נתח הזמנה <מספר>", "הכנות <היום|מחר|חמישי|שישי|תאריך>", "מטבח <השאלה המקורית>", "פתח ליל שישי", "סגור ליל שישי", "ליל שישי אוטומטי", "תפריט <שבת|אירועים|ליל שישי>", "שלח תפריט <שבת|אירועים|ליל שישי> ל-<מייל או טלפון>".',
     'set – לעדכון הגדרה. name חייב להיות בדיוק אחד מאלה: ' + names.join(' | ') + '.',
     'שאלה על הזמנה של אדם מסוים (לפי שם או טלפון) → cmd "חפש הזמנה <השם או הטלפון>".',
+    'כל דבר על ייצור סלטים, מה נמכר, מלאי, תוקף או סיכום שבועי → cmd "ייצור: <ההודעה המקורית במלואה>".',
     'שאלת בישול/כמויות/חומרי גלם ("כמה אורז ל-1 ק\"ג", "מה צריך לקנות") → cmd "מטבח <השאלה>". מה לבשל ליום מסוים → "הכנות <יום>".',
     'reply – משפט קצר בעברית למנהל. אם לא ברור מה הוא רוצה – cmd ו-set הם null, ו-reply שואל שאלת הבהרה קצרה.',
     'ערכים נוכחיים: שעות חורף=' + (KTA_CFG.HOURS || '') + '; משלוחים=' + (KTA_CFG.DELIVERY || '') + '; Waze=' + KTA_CFG.WAZE
@@ -675,6 +682,112 @@ function kta_prepList_(t) {
   r.text = '📋 הכנות ליום ' + target + ': ' + pick.length + ' הזמנות (' + ok.length + ' מאושרות' + (wait ? ', ' + wait + ' ממתינות' : '') + ')\n\n' + r.text;
   return r;
 }
+
+/* ------------------------- מעקב ייצור סלטים (מצב מנהל) -------------------------
+   נשמר בגיליון: לשונית "מעקב ייצור" (בתוכנית הייצור אם הוגדר קישור, אחרת בגיליון ההזמנות). */
+const KTA_PROD_RE = /^ייצור:|יוצר|ייצרתי|ייצרנו|הכנתי|הכנו|נמכר|מכרנו|מכרתי|מלאי סלטים|מה ברשימה|רשימת (ה)?ייצור|מה נשאר|תוקף|עומד לפוג|פג תוקף|סיכום שבוע|מעקב ייצור/;
+const KTA_PROD_TAB = 'מעקב ייצור', KTA_PROD_COLS = ['מזהה', 'תאריך ייצור', 'סלט', 'כמות', 'יחידה', 'ימי חיים', 'תוקף עד', 'נמכר', 'נשאר', 'עדכון אחרון', 'הערות'];
+
+function kta_prodSheet_() {
+  let ss = null;
+  try { if (KTA_CFG.PROD_URL) ss = /^https?:/.test(KTA_CFG.PROD_URL) ? SpreadsheetApp.openByUrl(KTA_CFG.PROD_URL) : SpreadsheetApp.openById(KTA_CFG.PROD_URL); } catch (e) { }
+  ss = ss || kta_ss_();
+  let sh = ss.getSheetByName(KTA_PROD_TAB);
+  if (!sh) { sh = ss.insertSheet(KTA_PROD_TAB); sh.setRightToLeft(true); }
+  if (sh.getLastRow() === 0 || sh.getRange(1, 1).getDisplayValue() !== 'מזהה') {
+    sh.getRange(1, 1, 1, KTA_PROD_COLS.length).setValues([KTA_PROD_COLS]).setFontWeight('bold').setBackground('#075E54').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+const kta_d2s_ = d => Utilities.formatDate(d, 'Asia/Jerusalem', 'dd.MM.yyyy');
+function kta_s2d_(s) { const m = String(s || '').match(/(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?/); if (!m) return null; const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : Number(Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy')); return new Date(y, Number(m[2]) - 1, Number(m[1]), 12); }
+function kta_today_() { return kta_s2d_(kta_d2s_(new Date())); }
+function kta_prodRows_() {
+  const sh = kta_prodSheet_(), n = sh.getLastRow();
+  if (n < 2) return { sh, rows: [] };
+  return { sh, rows: sh.getRange(2, 1, n - 1, KTA_PROD_COLS.length).getDisplayValues().map((r, i) => ({ row: i + 2, id: r[0], date: r[1], name: r[2], qty: Number(r[3]) || 0, unit: r[4], days: Number(r[5]) || 0, exp: r[6], sold: Number(r[7]) || 0, left: r[8] === '' ? (Number(r[3]) || 0) - (Number(r[7]) || 0) : Number(r[8]) || 0, note: r[10] })).filter(x => x.name) };
+}
+
+/* פירוק ההודעה: Gemini (אם מחובר) – אחרת פענוח פשוט "שם כמות" */
+function kta_prodParse_(t, known) {
+  if (kta_aiKey_()) {
+    const sys = ['אתה מפענח הודעות ייצור/מכירה של סלטים במעדנייה. היום: ' + kta_nowIL_() + '.',
+      'החזר JSON בלבד: {"op": "add"|"sold"|"list"|"summary"|"unclear", "items": [{"name": string, "qty": number|null, "unit": string, "date": "dd.MM.yyyy"|null, "days": number|null}], "question": string}',
+      'add = יוצר/הוכן; sold = נמכר; list = מה ברשימה/מלאי/מה נשאר; summary = סיכום שבועי/להנהלה.',
+      'אל תמציא: כמות, תאריך או ימי חיים שלא נאמרו → null. תאריך "היום"/"אתמול" → המר לתאריך. ימי חיים "שבועיים" = 14.',
+      'השתמש בשם המדויק מהרשימה הקיימת אם זה אותו סלט: ' + known.join(', '),
+      'אם ההודעה לא ברורה → op "unclear" ושאלה קצרה בעברית ב-question.'].join('\n');
+    const raw = kta_gemini_(sys, t.replace(/^ייצור:\s*/, ''), true, 800);
+    try { const j = JSON.parse(raw); if (j && j.op) return j; } catch (e) { }
+  }
+  const op = /נמכר|מכרנו|מכרתי/.test(t) ? 'sold' : /סיכום/.test(t) ? 'summary' : /יוצר|ייצרתי|ייצרנו|הכנתי|הכנו/.test(t) ? 'add' : 'list';
+  const days = (t.match(/(\d+)\s*(ימים|יום)/) || [])[1] || (/שבועיים/.test(t) ? 14 : /שלושה שבועות|3 שבועות/.test(t) ? 21 : null);
+  const items = [];
+  t.replace(/^.*?:/, '').replace(/[-–]\s*מחזיק.*$/, '').split(/[,،\n]|\sו(?=[א-ת])/).forEach(part => {
+    const m = part.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*([א-ת"']*)$/) || part.trim().match(/^(\d+(?:\.\d+)?)\s*([א-ת"']*)\s+(.+)$/);
+    if (m) { const num = /^\d/.test(m[1]) ? m[1] : m[2]; const nm = /^\d/.test(m[1]) ? m[3] : m[1]; items.push({ name: nm.trim(), qty: Number(num), unit: (/^\d/.test(m[1]) ? m[2] : m[3]) || 'קופסאות', date: null, days: days ? Number(days) : null }); }
+  });
+  return { op, items, question: '' };
+}
+
+function kta_prod_(t) {
+  const { sh, rows } = kta_prodRows_();
+  const known = [...new Set(rows.map(r => r.name))];
+  const p = kta_prodParse_(t, known);
+  const today = kta_today_();
+  if (p.op === 'unclear') return { ok: true, text: '🥗 ' + (p.question || 'לא הבנתי. כתוב למשל: "יוצר: חומוס 20 קופסאות, מחזיק 14 יום" או "נמכר: חומוס 12".') };
+
+  if (p.op === 'add') {
+    if (!p.items || !p.items.length) return { ok: true, text: '🥗 מה יוצר? כתוב שם סלט וכמות, למשל: "יוצר: חומוס 20 קופסאות, מחזיק 14 יום".' };
+    const missing = [], added = [];
+    p.items.forEach(it => {
+      if (!it.qty) { missing.push('כמה ' + it.name + ' יוצר?'); return; }
+      let days = it.days, note = '';
+      if (!days) { const prev = rows.filter(r => r.name === it.name && r.days).pop(); if (prev) { days = prev.days; note = 'ימי חיים לפי הייצור הקודם'; } }
+      if (!days) { missing.push('כמה ימים מחזיק ' + it.name + '?'); return; }
+      const d = it.date ? kta_s2d_(it.date) : today, exp = new Date(d.getTime() + days * 86400000);
+      const id = 'P' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss') + added.length;
+      sh.appendRow([id, kta_d2s_(d), it.name, it.qty, it.unit || 'קופסאות', days, kta_d2s_(exp), 0, it.qty, kta_d2s_(new Date()), note]);
+      added.push('• ' + it.name + ': ' + it.qty + ' ' + (it.unit || 'קופסאות') + ' · יוצר ' + kta_d2s_(d) + ' · תקף עד ' + kta_d2s_(exp) + (note ? ' (' + note + ')' : ''));
+    });
+    return { ok: true, text: (added.length ? '✅ נוסף לרשימת הייצור:\n' + added.join('\n') : '') + (missing.length ? (added.length ? '\n\n' : '') + '❓ חסר לי:\n' + missing.join('\n') : '') };
+  }
+
+  if (p.op === 'sold') {
+    if (!p.items || !p.items.length) return { ok: true, text: '🥗 מה נמכר? כתוב למשל: "נמכר: חומוס 12, מטבוחה 5".' };
+    const out = [], ask = [];
+    p.items.forEach(it => {
+      if (!it.qty) { ask.push('כמה ' + it.name + ' נמכר?'); return; }
+      const open = rows.filter(r => r.name === it.name && r.left > 0).sort((a, b) => kta_s2d_(a.date) - kta_s2d_(b.date));   // הישן ביותר נמכר ראשון
+      if (!open.length) { ask.push('אין ברשימה ייצור פתוח של "' + it.name + '". לרשום ייצור קודם, או לבדוק את השם (ברשימה: ' + (known.join(', ') || 'ריק') + ')'); return; }
+      let q = it.qty;
+      open.forEach(r => { if (q <= 0) return; const take = Math.min(q, r.left); r.sold += take; r.left -= take; q -= take; sh.getRange(r.row, 8, 1, 3).setValues([[r.sold, r.left, kta_d2s_(new Date())]]); });
+      const left = rows.filter(r => r.name === it.name).reduce((a, r) => a + r.left, 0);
+      out.push('• ' + it.name + ': נמכרו ' + it.qty + ' · נשארו ' + left + (q > 0 ? ' ⚠️ נמכר ' + q + ' יותר ממה שרשום בייצור – כדאי לבדוק' : ''));
+    });
+    return { ok: true, text: (out.length ? '🧾 עודכן:\n' + out.join('\n') : '') + (ask.length ? (out.length ? '\n\n' : '') + '❓ ' + ask.join('\n') : '') };
+  }
+
+  const open = rows.filter(r => r.left > 0);
+  if (p.op === 'list') {
+    if (!open.length) return { ok: true, text: '🥗 הרשימה ריקה – אין סלטים פתוחים במלאי.' };
+    return { ok: true, text: '🥗 במלאי עכשיו:\n' + open.sort((a, b) => kta_s2d_(a.exp) - kta_s2d_(b.exp)).map(r => '• ' + r.name + ': ' + r.left + ' ' + r.unit + ' · תקף עד ' + r.exp + kta_expTag_(r.exp, today)).join('\n') };
+  }
+
+  // סיכום שבועי (ראשון–היום)
+  const wd = Number(Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'u')) % 7, from = new Date(today.getTime() - wd * 86400000), next7 = new Date(today.getTime() + 7 * 86400000);
+  const sum = (arr, f) => { const m = {}; arr.forEach(r => m[r.name] = (m[r.name] || 0) + f(r)); return Object.keys(m).map(k => k + ' ' + m[k]).join(', ') || '—'; };
+  const made = rows.filter(r => kta_s2d_(r.date) >= from);
+  const exp = open.filter(r => kta_s2d_(r.exp) <= next7).sort((a, b) => kta_s2d_(a.exp) - kta_s2d_(b.exp));
+  const text = ['📋 סיכום ייצור שבועי – כל טוב', 'שבוע ' + kta_d2s_(from) + '–' + kta_d2s_(today), '',
+    '🥣 יוצר השבוע: ' + sum(made, r => r.qty),
+    '🧾 נמכר (מהייצור השבוע): ' + sum(made, r => r.sold),
+    '📦 נשאר במלאי (כולל שבועות קודמים): ' + sum(open, r => r.left),
+    '⏳ עומד לפוג עד ' + kta_d2s_(next7) + ':' + (exp.length ? '\n' + exp.map(r => '• ' + r.name + ' ' + r.left + ' – עד ' + r.exp + kta_expTag_(r.exp, today)).join('\n') : ' אין')].join('\n');
+  return { ok: true, text: text, links: [{ t: '📤 שליחה לקבוצת ההנהלה בוואטסאפ', u: 'https://wa.me/?text=' + encodeURIComponent(text) }] };
+}
+function kta_expTag_(exp, today) { const d = Math.round((kta_s2d_(exp) - today) / 86400000); return d < 0 ? ' ❌ פג' : d <= 2 ? ' ⚠️ עוד ' + d + ' ימים' : ''; }
 
 function kta_orders_() {
   const sh = kta_ss_().getSheetByName(KTA_CFG.ORDERS_TAB);
