@@ -216,7 +216,7 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft)$/.test(o.action || '')) return null;
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide)$/.test(o.action || '')) return null;
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -225,7 +225,7 @@ function kta_handle(e) {
     const lang = o.lang === 'he' || !o.lang ? 'he' : 'en';
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
-    if (/^agentBoard/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (/^agent(Board|Shop|ItemDecide)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), k = String(o.key || '').trim();
@@ -514,6 +514,8 @@ const KTA_HELP = [
   '• נתח הזמנה W123456 – מה לבשל וכמה חומר גלם להזמנה',
   '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי המתכונים בגיליון הייצור)',
   '• בדיקת מתכונים – מאיפה הסוכן קורא מתכונים',
+  '• מה צריך לקנות – רשימת הקניות מלוח הצוות',
+  '• פריטים חדשים – סלטים/מוצרים שעובדים הוסיפו וממתינים לאישורך',
   '🥗 מעקב ייצור סלטים (נשמר בגיליון, לשונית "מעקב ייצור"):',
   '• יוצר: חומוס 20 קופסאות, מטבוחה 15 – מחזיק 14 יום',
   '• נמכר: חומוס 12, מטבוחה 5',
@@ -559,6 +561,15 @@ function kta_ownerCmd_(q, ch, depth) {
   }
   else if (/^(נתח|ניתוח|מה לבשל ל|מה צריך ל)\s*(ה)?הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) r = kta_analyzeOrder_(t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1]);
   else if (/^(בדיקת|בדוק)\s+מתכונים/.test(t)) r = { ok: true, text: kta_recipesText_(true).info };
+  else if (/רשימת (ה)?קניות|מה (צריך|חסר) (לקנות|בחנות)|מה חסר$/.test(t)) {
+    const L = kta_shopList_();
+    r = { ok: true, text: L.need.length ? '🛒 צריך לקנות (' + L.need.length + '):\n' + L.need.map(x => '• ' + x.name + (x.qty ? ' – ' + x.qty : '') + (x.note ? ' (' + x.note + ')' : '')).join('\n') : '🛒 רשימת הקניות ריקה.',
+      links: [{ t: '📋 לוח הצוות', u: KTA_BOARD_URL }] };
+  }
+  else if (/פריטים חדשים/.test(t)) {
+    const c = kta_catalog_().rows.filter(x => x.status === 'חדש');
+    r = { ok: true, text: c.length ? '🆕 ממתינים לאישורך:\n' + c.map(x => '• ' + x.type + ': ' + x.name + (x.by ? ' (' + x.by + ')' : '')).join('\n') + '\n\nלאישור ותמחור – בלוח הצוות.' : 'אין פריטים חדשים.', links: [{ t: '📋 לוח הצוות', u: KTA_BOARD_URL }] };
+  }
   else if (KTA_PROD_RE.test(t)) r = kta_prod_(t);
   else if (/^(הכנות|רשימת הכנות|מה לבשל|מה מבשלים|תכנון בישול)/.test(t)) r = kta_prepList_(t);
   else if (/^מטבח\s+/.test(t) || /כמה\s+(אורז|שמן|מלח|מים|קמח|ביצים|בשר|עוף|תפו|סוכר)|^כמה\s+.{2,40}(צריך|דרוש|ל-?\s*\d)|חומר(י)? גלם|לקנות לשבת|מה (צריך|לקנות)|מתכון|מתכונים של/.test(t)) r = kta_kitchenAI_(t.replace(/^מטבח\s+/, ''));
@@ -698,6 +709,71 @@ function kta_prepList_(t) {
 const KTA_PROD_RE = /^ייצור:|יוצר|ייצרתי|ייצרנו|הכנתי|הכנו|נמכר|מכרנו|מכרתי|מלאי סלטים|מה ברשימה|רשימת (ה)?ייצור|מה נשאר|תוקף|עומד לפוג|פג תוקף|סיכום שבוע|מעקב ייצור/;
 const KTA_PROD_TAB = 'מעקב ייצור', KTA_PROD_COLS = ['מזהה', 'תאריך ייצור', 'סלט', 'כמות', 'יחידה', 'ימי חיים', 'תוקף עד', 'נמכר', 'נשאר', 'עדכון אחרון', 'הערות'];
 
+function kta_tab_(name, cols) {   // לשונית בגיליון הייצור (אם הוגדר) אחרת בגיליון ההזמנות
+  let ss = null;
+  try { if (KTA_CFG.PROD_URL) ss = /^https?:/.test(KTA_CFG.PROD_URL) ? SpreadsheetApp.openByUrl(KTA_CFG.PROD_URL) : SpreadsheetApp.openById(KTA_CFG.PROD_URL); } catch (e) { }
+  ss = ss || kta_ss_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.setRightToLeft(true); }
+  if (sh.getLastRow() === 0 || sh.getRange(1, 1).getDisplayValue() !== cols[0]) {
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#075E54').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function kta_rows_(sh, n) { const L = sh.getLastRow(); return L < 2 ? [] : sh.getRange(2, 1, L - 1, n).getDisplayValues().map((r, i) => (r.row = i + 2, r)); }
+
+/* ---- רשימת קניות + פריטים חדשים לאישור ---- */
+const KTA_BOARD_URL = 'https://yadledelivery-prog.github.io/KOLTUV/salads/';
+const KTA_SHOP_TAB = 'רשימת קניות', KTA_SHOP_COLS = ['מזהה', 'נוסף', 'פריט', 'כמות', 'הערה', 'מי ביקש', 'סטטוס', 'נקנה ב', 'מי קנה'];
+const KTA_CAT_TAB = 'פריטים חדשים', KTA_CAT_COLS = ['סוג', 'שם', 'סטטוס', 'מחיר ₪', 'נוסף', 'מי', 'הערה'];
+function kta_catalog_() {
+  const sh = kta_tab_(KTA_CAT_TAB, KTA_CAT_COLS);
+  return { sh, rows: kta_rows_(sh, 7).map(r => ({ row: r.row, type: r[0], name: r[1], status: r[2], price: r[3], added: r[4], by: r[5], note: r[6] })).filter(x => x.name) };
+}
+function kta_newItem_(type, name, by) {   // נרשם פעם אחת + מייל לבעל העסק
+  const { sh, rows } = kta_catalog_(), k = kta_norm_(name);
+  if (rows.some(r => r.type === type && kta_norm_(r.name) === k)) return;
+  sh.appendRow([type, name, 'חדש', '', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), String(by || KTA_WHO || '').slice(0, 30), '']);
+  try {
+    const to = (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail();
+    MailApp.sendEmail({ to, name: 'לוח צוות כל טוב', subject: '🆕 ' + (type === 'סלט' ? 'סלט חדש' : 'פריט קנייה חדש') + ': ' + name,
+      body: (by ? by + ' ' : 'עובד ') + 'הוסיף ' + (type === 'סלט' ? 'סלט שלא קיים בתפריט' : 'פריט חדש לרשימת הקניות') + ': ' + name +
+        '\n\nלאישור / תמחור: היכנס ללוח הצוות עם קוד המנהל ← "🆕 פריטים חדשים".\n' + KTA_BOARD_URL });
+  } catch (e) { }
+}
+const kta_norm_ = s => String(s || '').replace(/["'״׳()\-.,]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+function kta_shop_(o) {
+  const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS), now = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+  if (o.action === 'agentShopAdd') {
+    const items = (Array.isArray(o.items) ? o.items : []).slice(0, 40).map(x => ({ name: String(x.name || '').trim().slice(0, 60), qty: String(x.qty || '').slice(0, 20), note: String(x.note || '').slice(0, 80), isNew: !!x.isNew })).filter(x => x.name);
+    if (!items.length) return { ok: false, text: 'לא נבחר אף פריט.' };
+    const open = kta_rows_(sh, 9).filter(r => r[6] === 'צריך');
+    items.forEach((x, i) => {
+      const dup = open.find(r => kta_norm_(r[2]) === kta_norm_(x.name));
+      if (dup) { sh.getRange(dup.row, 4, 1, 2).setValues([[x.qty || dup[3], [dup[4], x.note].filter(Boolean).join(' · ')]]); return; }
+      sh.appendRow(['S' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss') + i, now, x.name, x.qty, x.note, String(o.by || KTA_WHO || '').slice(0, 30), 'צריך', '', '']);
+      if (x.isNew) kta_newItem_('קנייה', x.name, o.by);
+    });
+    kta_logRow_('לוח צוות', String(o.by || ''), 'קניות', items.map(x => x.name).join(', '), '');
+  }
+  if (o.action === 'agentShopDone') {
+    const r = kta_rows_(sh, 9).find(x => x[0] === String(o.id));
+    if (!r) return { ok: false, text: 'הפריט לא נמצא.' };
+    sh.getRange(r.row, 7, 1, 3).setValues([o.undo ? ['צריך', '', ''] : ['נקנה', now, String(o.by || KTA_WHO || '').slice(0, 30)]]);
+  }
+}
+function kta_shopList_() {
+  const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS), all = kta_rows_(sh, 9).filter(r => r[2]), cut = Date.now() - 2 * 86400000;
+  const when = s => { const m = String(s).match(/(\d+)\.(\d+)\.(\d+)(?:\s+(\d+):(\d+))?/); return m ? new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : 0; };
+  return {
+    need: all.filter(r => r[6] === 'צריך').map(r => ({ id: r[0], added: r[1], name: r[2], qty: r[3], note: r[4], by: r[5] })),
+    bought: all.filter(r => r[6] === 'נקנה' && when(r[7]) > cut).map(r => ({ id: r[0], name: r[2], qty: r[3], at: r[7], by: r[8] })).reverse().slice(0, 30),
+    history: [...new Set(all.map(r => r[2]))]
+  };
+}
+
 function kta_prodSheet_() {
   let ss = null;
   try { if (KTA_CFG.PROD_URL) ss = /^https?:/.test(KTA_CFG.PROD_URL) ? SpreadsheetApp.openByUrl(KTA_CFG.PROD_URL) : SpreadsheetApp.openById(KTA_CFG.PROD_URL); } catch (e) { }
@@ -817,6 +893,7 @@ function kta_board_(o) {
     const sh = kta_prodSheet_(), id = 'P' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss');
     sh.appendRow([id, kta_d2s_(d), name, qty, unit, Math.round((exp - d) / 86400000), kta_d2s_(exp), 0, qty, kta_d2s_(new Date()), (KTA_WHO === 'צוות' ? 'נוסף ע"י צוות' : '') + (o.by ? ' · ' + String(o.by).slice(0, 30) : '')]);
     kta_logRow_('לוח סלטים', String(o.by || ''), 'ייצור', name + ' ' + qty, kta_d2s_(exp));
+    if (o.isNew) kta_newItem_('סלט', name, o.by);
   }
   if (o.action === 'agentBoardLeft') {
     const { sh, rows } = kta_prodRows_(), r = rows.find(x => x.id === String(o.id));
@@ -826,10 +903,24 @@ function kta_board_(o) {
     sh.getRange(r.row, 8, 1, 4).setValues([[o.thrown ? r.sold : r.qty - left, left, kta_d2s_(new Date()), o.thrown ? ((r.note ? r.note + ' · ' : '') + 'נזרק ' + r.left + ' ב-' + kta_d2s_(new Date())) : r.note]]);
     kta_logRow_('לוח סלטים', String(o.by || ''), o.thrown ? 'נזרק' : 'עדכון', r.name, o.thrown ? 'נזרק ' + r.left : 'נשאר ' + left);
   }
-  const { rows } = kta_prodRows_();
+  if (/^agentShop/.test(o.action)) { const e = kta_shop_(o); if (e) return e; }
+  if (o.action === 'agentItemDecide') {
+    if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מאשר פריטים חדשים.' };
+    const { sh: cs, rows: cr } = kta_catalog_(), it = cr.find(x => x.row === Number(o.row));
+    if (!it) return { ok: false, text: 'הפריט לא נמצא.' };
+    const st = o.decision === 'approve' ? (it.type === 'סלט' ? 'מאושר – להוסיף לאתר' : 'מאושר') : 'לא להוסיף';
+    cs.getRange(it.row, 3, 1, 2).setValues([[st, o.price === '' || o.price == null ? '' : Number(o.price) || '']]);
+    if (o.rename && String(o.rename).trim()) cs.getRange(it.row, 2).setValue(String(o.rename).trim().slice(0, 60));
+  }
+  const { rows } = kta_prodRows_(), cat = kta_catalog_().rows;
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
-  return { ok: true, rows: list, today: kta_d2s_(today), names: [...new Set(rows.map(r => r.name))] };
+  const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(),
+    names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
+    ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
+    pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
+    toSite: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'מאושר – להוסיף לאתר').map(c => c.name + (c.price ? ' ' + c.price + ' ₪' : '')) : [] };
 }
 
 function kta_expTag_(exp, today) { const d = Math.round((kta_s2d_(exp) - today) / 86400000); return d < 0 ? ' ❌ פג' : d <= 2 ? ' ⚠️ עוד ' + d + ' ימים' : ''; }
