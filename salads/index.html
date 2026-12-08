@@ -57,7 +57,7 @@ nav button.on{background:var(--g);color:#fff}
 .sec{margin:18px 2px 8px;font-weight:800;color:var(--soft)}
 .share{width:100%;border:0;border-radius:12px;padding:12px;background:#25D366;color:#fff;font-weight:800;font-size:1.05rem;margin-bottom:12px}
 .srow{display:flex;gap:6px;margin-top:8px}.srow input{flex:1;min-width:0}.srow .q{flex:0 0 90px}
-.srow button{border:0;background:none;font-size:22px;color:var(--soft)}
+.srow .rm{border:0;background:none;font-size:22px;color:var(--soft)}
 .hint{font-size:.88rem;margin-top:3px;color:#8a5a00;font-weight:700}.hint button{border:1px solid #e0c070;background:#fff8e0;border-radius:999px;padding:2px 9px;margin:2px;font-weight:700}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cats button{border:0;border-radius:999px;padding:7px 11px;background:#e2e8ea;font-weight:700}.cats button.on{background:var(--g);color:#fff}
 .more{margin-top:10px;border:1px dashed var(--g);background:#fff;color:var(--g);border-radius:10px;padding:9px;width:100%;font-weight:800}
@@ -93,7 +93,7 @@ nav button.on{background:var(--g);color:#fff}
 
 <div id="form"><div class="box">
   <button class="x" id="fx" aria-label="סגור">×</button><h3>אצווה חדשה</h3>
-  <label for="fn">סלט</label><input id="fn" list="names" placeholder="בחרו או הקלידו">
+  <label for="fn">סלט – בחרו או כתבו כל שם</label><input id="fn" list="names" placeholder="למשל: חומוס, או סלט חדש">
   <datalist id="names"></datalist><div class="hint" id="fhint"></div>
   <div class="row2">
     <div><label for="fq">כמות</label><input id="fq" type="number" min="1" inputmode="numeric"></div>
@@ -110,10 +110,13 @@ nav button.on{background:var(--g);color:#fff}
 </div></div>
 <div id="shopForm"><div class="box">
   <button class="x" id="sx" aria-label="סגור">×</button><h3>🛒 צריך לקנות</h3>
-  <div style="color:var(--soft);font-size:.92rem">בחרו מהרשימה או כתבו חופשי. אפשר כמה פריטים בבת אחת.</div>
+  <label for="free">✍️ כתבו כל מוצר – גם מה שלא ברשימה</label>
+  <div class="srow" style="margin-top:0"><input id="free" list="shopNames" placeholder="למשל: פחיות, נייר אפייה, קרח…" style="font-size:17px"><input id="freeQ" class="q" placeholder="כמות"><button type="button" id="freeAdd" style="background:var(--g);color:#fff;border-radius:10px;padding:0 14px;font-size:16px;font-weight:800">הוסף</button></div>
+  <div class="hint" id="freeHint"></div>
+  <label>או בחרו מהרשימה</label>
   <div class="cats" id="cats"></div><div class="cats" id="chips"></div>
+  <div class="sec" id="cartT" style="margin-top:14px">ברשימה שתישלח:</div>
   <div id="srows"></div>
-  <button class="more" id="smore">＋ עוד פריט</button>
   <datalist id="shopNames"></datalist>
   <div class="err" id="serr"></div>
   <button class="go" id="sgo">הוספה לרשימה</button>
@@ -130,14 +133,14 @@ const SITE_SALADS=["חומוס", "טחינה ירוקה", "כרוב בסגנון
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let KEY=(()=>{try{return localStorage.getItem('kta_staff')||localStorage.getItem('bon_key')||''}catch(e){return ''}})();
-const SHOP_BASE={"שתייה": ["קוקה קולה 1.5 ל'", "קוקה קולה זירו 1.5 ל'", "ספרייט 1.5 ל'", "פאנטה 1.5 ל'", "מים מינרליים", "סודה", "מיץ ענבים", "יין לקידוש", "פחיות שתייה"], "יבשים ותבלינים": ["קמח", "סוכר", "סוכר חום", "מלח", "פלפל שחור", "פפריקה", "כמון", "כורכום", "בהרט", "אבקת מרק", "שמן קנולה", "שמן זית", "חומץ", "רסק עגבניות", "אורז", "עדשים", "גריסים", "שעועית לבנה (לצ'ולנט)", "חומוס יבש", "טחינה גולמית", "מיונז", "צ'ילי מתוק", "רוטב סויה", "פירורי לחם", "פנקו", "אטריות (לקוגל)", "שמרים", "ממרח שוקולד", "אבקת אפייה"], "ירקות": ["תפוחי אדמה", "בצל", "שום", "גזר", "עגבניות", "מלפפונים", "חצילים", "פלפלים אדומים", "פלפל חריף", "כרוב לבן", "כרוב סגול", "סלק", "סלרי", "לימונים", "פטרוזיליה", "כוסברה", "שמיר", "שעועית ירוקה", "אפונה וגזר קפוא"], "בשר, עוף ודגים": ["עוף שלם", "פרגיות", "חזה עוף (שניצל)", "כרעיים", "בשר לצלי", "בשר טחון", "בשר ראש", "קישקע", "ביצים", "סלמון", "נילוס", "דג לחריימה", "פילה דג"], "אריזה": ["קופסאות 270", "קופסאות 140", "קופסאות 500", "מכסים", "מגשי אלומיניום", "נייר כסף", "ניילון נצמד", "שקיות", "כפפות", "מפיות", "כלים חד\"פ", "נייר לקופה", "מדבקות תוקף"], "ניקיון": ["סבון כלים", "אקונומיקה", "נייר מגבת", "שקיות זבל", "ספוגים"]};
+const SHOP_BASE={"שתייה": ["פחיות קוקה קולה", "פחיות קולה זירו", "פחיות ספרייט", "פחיות פאנטה", "פחיות סודה", "קוקה קולה 1.5 ל'", "קוקה קולה זירו 1.5 ל'", "ספרייט 1.5 ל'", "פאנטה 1.5 ל'", "מים מינרליים 1.5 ל'", "בקבוקי מים קטנים", "סודה 1.5 ל'", "מיץ ענבים", "יין לקידוש", "שתייה 2 ל'"], "יבשים ותבלינים": ["קמח", "סוכר", "סוכר חום", "מלח", "פלפל שחור", "פפריקה", "כמון", "כורכום", "בהרט", "אבקת מרק", "שמן קנולה", "שמן זית", "חומץ", "רסק עגבניות", "אורז", "עדשים", "גריסים", "שעועית לבנה (לצ'ולנט)", "חומוס יבש", "טחינה גולמית", "מיונז", "צ'ילי מתוק", "רוטב סויה", "פירורי לחם", "פנקו", "אטריות (לקוגל)", "שמרים", "ממרח שוקולד", "אבקת אפייה"], "ירקות": ["תפוחי אדמה", "בצל", "שום", "גזר", "עגבניות", "מלפפונים", "חצילים", "פלפלים אדומים", "פלפל חריף", "כרוב לבן", "כרוב סגול", "סלק", "סלרי", "לימונים", "פטרוזיליה", "כוסברה", "שמיר", "שעועית ירוקה", "אפונה וגזר קפוא"], "בשר, עוף ודגים": ["עוף שלם", "פרגיות", "חזה עוף (שניצל)", "כרעיים", "בשר לצלי", "בשר טחון", "בשר ראש", "קישקע", "ביצים", "סלמון", "נילוס", "דג לחריימה", "פילה דג"], "אריזה": ["קופסאות 270", "קופסאות 140", "קופסאות 500", "מכסים", "מגשי אלומיניום", "נייר כסף", "ניילון נצמד", "שקיות", "כפפות", "מפיות", "כלים חד\"פ", "נייר לקופה", "מדבקות תוקף"], "ניקיון": ["סבון כלים", "אקונומיקה", "נייר מגבת", "שקיות זבל", "ספוגים"]};
 const SHOP_ALL=Object.values(SHOP_BASE).flat();
 let names=[],shopNames=[],ignored=[],last=null,view='S',busy=false;
 const norm=s=>String(s||'').replace(/["'״׳()\-.,]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 function lev(a,b){const m=a.length,n=b.length,d=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let p=d[0];d[0]=i;for(let j=1;j<=n;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[n]}
 /* פריט חדש? אם כן – מחזיר הצעות דומות */
 function check(name,list){const k=norm(name);if(!k)return null;if(list.concat(ignored).some(x=>norm(x)===k))return null;
-  const sim=list.map(x=>{const n=norm(x);const sc=(k.length>2&&(n.includes(k)||k.includes(n)))?0:lev(k,n);return [x,sc]}).filter(x=>x[1]<=Math.max(1,Math.floor(k.length/4))).sort((a,b)=>a[1]-b[1]).slice(0,3).map(x=>x[0]);
+  const sim=list.map(x=>{const n=norm(x);const sc=(k.length>2&&(n.includes(k)||k.includes(n)))?0:lev(k,n);return [x,sc]}).filter(x=>x[1]<=Math.floor(k.length/4)).sort((a,b)=>a[1]-b[1]).slice(0,3).map(x=>x[0]);
   return sim}
 function hintHtml(sim,kind){return (sim.length?'התכוונת ל: '+sim.map(x=>'<button type="button" data-pick="'+esc(x)+'">'+esc(x)+'</button>').join('')+'<br>':'')+'🆕 '+kind+' חדש – יישמר, ודב יקבל הודעה לאשר'+(kind==='סלט'?' ולתמחר':'')}
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
@@ -189,11 +192,17 @@ $('srows').addEventListener('click',e=>{const d=e.target.closest('.srow')?e.targ
 $('cats').innerHTML=Object.keys(SHOP_BASE).map(c=>'<button type="button" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('');
 $('cats').onclick=e=>{const c=e.target.dataset.c;if(!c)return;[...$('cats').children].forEach(x=>x.classList.toggle('on',x===e.target&&!x.classList.contains('on')));
   $('chips').innerHTML=e.target.classList.contains('on')?SHOP_BASE[c].map(n=>'<button type="button" data-n="'+esc(n)+'" style="background:#fff;border:1px solid var(--line)">＋ '+esc(n)+'</button>').join(''):''};
-$('chips').onclick=e=>{const n=e.target.dataset.n;if(!n)return;const empty=[...$('srows').children].find(d=>!d.querySelector('.sn').value.trim());if(empty){empty.querySelector('.sn').value=n;sHint(empty)}else addRow(n);e.target.style.opacity=.4;toast('נוסף: '+n)};
-$('shopBtn').onclick=()=>{$('srows').innerHTML='';addRow();$('chips').innerHTML='';[...$('cats').children].forEach(x=>x.classList.remove('on'));$('serr').textContent='';$('shopForm').classList.add('on')};
-$('sx').onclick=()=>$('shopForm').classList.remove('on');$('smore').onclick=()=>addRow().querySelector('.sn').focus();
-$('sgo').onclick=()=>{const items=[...$('srows').children].map(d=>{const n=d.querySelector('.sn').value.trim();return {name:n,qty:d.querySelector('.q').value.trim(),isNew:!!(n&&check(n,shopNames))}}).filter(x=>x.name);
-  if(!items.length)return $('serr').textContent='בחרו או כתבו לפחות פריט אחד';$('sgo').disabled=true;
+$('chips').onclick=e=>{const n=e.target.dataset.n;if(!n)return;addRow(n);e.target.style.opacity=.4;toast('נוסף: '+n)};
+$('shopBtn').onclick=()=>{$('srows').innerHTML='';$('free').value='';$('freeQ').value='';$('freeHint').innerHTML='';cart();$('chips').innerHTML='';[...$('cats').children].forEach(x=>x.classList.remove('on'));$('serr').textContent='';$('shopForm').classList.add('on')};
+$('sx').onclick=()=>$('shopForm').classList.remove('on');
+function cart(){$('cartT').textContent=$('srows').children.length?'ברשימה שתישלח ('+$('srows').children.length+'):':'עוד לא נבחר פריט'}
+function freeAdd(){const v=$('free').value.trim();if(!v)return $('free').focus();const d=addRow(v);d.querySelector('.q').value=$('freeQ').value.trim();$('free').value='';$('freeQ').value='';$('freeHint').innerHTML='';cart();$('free').focus()}
+$('freeAdd').onclick=freeAdd;$('free').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();freeAdd()}});$('freeQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();freeAdd()}});
+$('free').addEventListener('input',()=>{const v=$('free').value,sim=v.trim()?check(v,shopNames):null;$('freeHint').innerHTML=sim?hintHtml(sim,'פריט'):''});
+$('freeHint').onclick=e=>{if(e.target.dataset.pick){$('free').value=e.target.dataset.pick;$('freeHint').innerHTML=''}};
+new MutationObserver(cart).observe($('srows'),{childList:true});
+$('sgo').onclick=()=>{if($('free').value.trim())freeAdd();const items=[...$('srows').children].map(d=>{const n=d.querySelector('.sn').value.trim();return {name:n,qty:d.querySelector('.q').value.trim(),isNew:!!(n&&check(n,shopNames))}}).filter(x=>x.name);
+  if(!items.length)return $('serr').textContent='כתבו מוצר ולחצו "הוסף", או בחרו מהרשימה';$('sgo').disabled=true;
   api({action:'agentShopAdd',items,by:by()}).then(r=>{$('sgo').disabled=false;if(!r.ok)return $('serr').textContent=r.text;$('shopForm').classList.remove('on');render(r);setView('K');toast('נוסף לרשימה ✓ ('+items.length+')')}).catch(()=>{$('sgo').disabled=false;$('serr').textContent='לא נשמר – אין חיבור'})};
 function load(){if(!KEY){$('login').classList.add('on');return}if(busy)return;busy=true;
   api({action:'agentBoard'}).then(r=>{busy=false;if(r.auth===false){KEY='';try{localStorage.removeItem('kta_staff')}catch(e){};$('lerr').textContent=r.text;$('login').classList.add('on');return}
