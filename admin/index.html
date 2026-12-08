@@ -130,6 +130,14 @@ section.card,#s_rc{scroll-margin-top:64px}
 /* מקום לתג "Powered by Netlify" שמופיע בתחתית המסך */
 body.nl-badge{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))!important}
 body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+/* בון ידני */
+#s_manual>summary{cursor:pointer;font-weight:700}
+#s_manual .mnrow{display:grid;grid-template-columns:64px 118px 1fr 34px;gap:6px;margin-bottom:6px;align-items:center}
+#s_manual .mnrow button{padding:0;height:38px}
+#s_manual .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#s_manual .chk{display:flex;align-items:center;gap:10px;font-weight:700}#s_manual .chk input{width:22px;height:22px}
+#s_manual .mnmsg{display:none;padding:10px 12px;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:420px){#s_manual .mnrow{grid-template-columns:56px 100px 1fr 32px}}
 </style>
 </head>
 <body>
@@ -139,9 +147,10 @@ body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-i
 </header>
 
 <nav class="jump" aria-label="מעבר מהיר">
-  <a href="#s_imp">ייבוא</a><a href="#s_det">פרטים</a><a href="#s_qty">כמות ומחיר</a><a href="#s_main">מנות</a><a href="#s_sal">סלטים</a><a href="#s_side">תוספות</a><a href="#s_ext">שירותים</a><a href="#s_pay">תשלום</a><a href="#s_track">מעקב</a><a href="#s_kit">מטבח</a><a href="#s_rc">קבלה</a>
+  <a href="#s_imp">ייבוא</a><a href="#s_det">פרטים</a><a href="#s_qty">כמות ומחיר</a><a href="#s_main">מנות</a><a href="#s_sal">סלטים</a><a href="#s_side">תוספות</a><a href="#s_ext">שירותים</a><a href="#s_pay">תשלום</a><a href="#s_track">מעקב</a><a href="#s_kit">מטבח</a><a href="#s_manual">בון ידני</a><a href="#s_rc">קבלה</a>
 </nav>
 <div class="wrap">
+<div class="col">
 <form id="f" class="col" autocomplete="off">
   <details class="card imp" id="s_imp">
     <summary><b>ייבוא הזמנה מלקוח</b> <small class="note">מדביקים את הודעת הווצאפ שהלקוח שלח מהתפריט</small></summary>
@@ -255,6 +264,23 @@ body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-i
     <p class="note">הערכה: מנות עיקריות +5%. כמות הסלטים הכוללת לסועד מתחלקת בין הסלטים שנבחרו (חומוס כפול משקל, פלפל חריף שליש), בקופסאות 270 מ"ל, תוספות 100 ג' (זיתים 30, תפו"א 120).</p>
   </section>
 </form>
+
+<details class="card" id="s_manual">
+  <summary>בון ידני למטבח <small class="note">להזמנה מחוץ לתפריט (טלפון, גסטרונומים) – נשמרת ומודפסת בקופה</small></summary>
+  <label class="f">שם (אופציונלי)<input id="mn_name"></label>
+  <label class="f">טלפון (אופציונלי)<input id="mn_phone" inputmode="tel"></label>
+  <div class="two"><label class="f">תאריך<input id="mn_date" type="date"></label><label class="f">שעה / הערת מועד<input id="mn_time" placeholder="למשל: אחה״צ"></label></div>
+  <div><b>פריטים</b><div id="mn_rows" style="margin-top:6px"></div><button type="button" id="mn_addRow">+ שורה</button></div>
+  <label class="f">הערות למטבח<textarea id="mn_notes" rows="2"></textarea></label>
+  <div class="two"><label class="f">מחיר כולל ₪ (אופציונלי)<input id="mn_price" type="number" inputmode="decimal" min="0"></label>
+  <label class="f">אמצעי תשלום<select id="mn_via"><option>ביט</option><option>פייבוקס</option><option>העברה בנקאית</option><option>אשראי</option><option>מזומן</option><option>אחר</option></select></label></div>
+  <label class="chk"><input id="mn_paid" type="checkbox"> שולם</label>
+  <div class="two"><label class="f">מדפסת<select id="mn_printer"><option>קופה</option><option>A4</option></select></label>
+  <label class="f">קוד מנהל<input id="mn_key" type="password" inputmode="numeric" placeholder="נשמר במכשיר"></label></div>
+  <button type="button" class="primary" id="mn_go">צור בון ושלח להדפסה</button>
+  <div class="mnmsg" id="mn_msg"></div>
+</details>
+</div>
 
 <aside class="side col" id="s_rc">
   <h2>הקבלה ללקוח <small>תצוגה מקדימה</small></h2>
@@ -599,6 +625,56 @@ $("impBtn").onclick=()=>{const t=$("impText").value.trim();if(!t){$("impMsg").te
 $("impPaste").onclick=async()=>{try{$("impText").value=await navigator.clipboard.readText()}catch(e){$("impMsg").textContent="הדפדפן לא מאפשר הדבקה אוטומטית. לחצו לחיצה ארוכה בתיבה ובחרו הדבק."}};
 
 if(!loadDraft())addExtra();render();
+</script>
+<script>
+/* ===== בון ידני למטבח (הזמנה מחוץ לתפריט) ===== */
+(function(){
+
+const ORDER_API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec';
+const UNITS=['גסטרונום','חצי גסטרונום','שליש גסטרונום','ק"ג','גרם','יח\'','מגש','כלי 500 מ"ל','ליטר','מנות'];
+const $=id=>document.getElementById(id);
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(x),c=>c.charCodeAt(0))))}
+function addRow(q,u,d){const r=document.createElement('div');r.className='mnrow';
+ r.innerHTML=`<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="כמות" value="${q||''}"><select>${UNITS.map(x=>`<option${x===u?' selected':''}>${x}</option>`).join('')}</select><input placeholder="מה (למשל: אורז)" value="${(d||'').replace(/"/g,'&quot;')}"><button type="button" aria-label="מחק">×</button>`;
+ r.querySelector('button').onclick=()=>{if($('mn_rows').children.length>1)r.remove()};$('mn_rows').appendChild(r)}
+$('mn_addRow').onclick=()=>addRow();
+const days=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+function whenText(){const d=$('mn_date').value,t=$('mn_time').value.trim();let s='';
+ if(d){const x=new Date(d+'T12:00:00');s='יום '+days[x.getDay()]+' '+x.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}
+ return [s,t].filter(Boolean).join(' · ')}
+function lines(){return [...$('mn_rows').children].map(r=>{const[i,s,t]=r.querySelectorAll('input,select');const q=i.value.trim(),d=t.value.trim();
+ return (q||d)?[q,s.value,d].filter(Boolean).join(' '):''}).filter(Boolean)}
+function msg(t,ok){const m=$('mn_msg');m.textContent=t;m.className='mnmsg';m.style.background=ok?'#e9f7ee':'#fdeaea';m.style.color='#222';m.style.display='block'}
+const call=o=>fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json());
+$('mn_key').value=ls('bon_key')||'';
+// מילוי מראש מקישור: #prefill=<base64>
+try{const m=/#prefill=([A-Za-z0-9_-]+)/.exec(location.hash);if(m){const p=b64d(m[1]);
+ $('mn_name').value=p.name||'';$('mn_phone').value=p.phone||'';$('mn_date').value=p.date||'';$('mn_time').value=p.time||'';$('mn_notes').value=p.notes||'';
+ $('mn_price').value=p.price||'';$('mn_paid').checked=!!p.paid;(p.items||[]).forEach(i=>addRow(i[0],i[1],i[2]))}}catch(e){}
+if(!$('mn_rows').children.length){addRow();addRow()}
+$('mn_go').onclick=async()=>{
+ const L=lines();if(!L.length)return msg('הוסיפו לפחות פריט אחד',false);
+ const key=$('mn_key').value.trim();if(!key)return msg('חסר קוד מנהל',false);ls('bon_key',key);
+ const price=Number($('mn_price').value)||0,paid=$('mn_paid').checked,when=whenText();
+ const id='M'+Date.now().toString(36).toUpperCase();
+ const m={name:$('mn_name').value.trim(),phone:$('mn_phone').value.trim(),when,lines:L,notes:$('mn_notes').value.trim(),price,paid};
+ const payload=b64e({n:id,m});$('mn_go').disabled=true;msg('שולח…',true);
+ try{
+  let r=await call({action:'new',payload,id,type:'event',kind:'הזמנה ידנית',name:m.name||'ידנית',phone:m.phone,when,claimed:price||'',text:['הזמנה ידנית '+id,when,...L,m.notes].filter(Boolean).join('\n'),code:''});
+  if(!r.ok)throw new Error(r.error||'שגיאה ביצירת ההזמנה');
+  r=await call({action:'status',id,key,status:(paid&&!price)?'שולם':'אושר',printer:$('mn_printer').value,verified:price||''});
+  if(!r.ok)throw new Error(r.error||'קוד מנהל שגוי');
+  if(paid&&price){r=await call({action:'pay',id,key,amount:price,via:$('mn_via').value,verified:price||''});
+   if(!r.ok)throw new Error(r.error||'רישום התשלום נכשל')}
+  msg('✅ נשלח להדפסה · '+id+' · יופיע בקופה תוך כחצי דקה',true);
+ }catch(e){msg('❌ '+(e.message||'שגיאת רשת'),false)}
+ $('mn_go').disabled=false};
+
+if(/#prefill=|#s_manual/.test(location.hash)){const d=document.getElementById('s_manual');if(d){d.open=true;setTimeout(()=>d.scrollIntoView(),300)}}
+
+})();
 </script>
 <script>if(/netlify\.app$/.test(location.hostname))document.body.classList.add("nl-badge")</script>
 </body>
