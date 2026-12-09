@@ -515,6 +515,8 @@ const KTA_HELP = [
   '• כמה אורז צריך ל-1 ק"ג מבושל? – שאלות מטבח (לפי המתכונים בגיליון הייצור)',
   '• בדיקת מתכונים – מאיפה הסוכן קורא מתכונים',
   '• מה צריך לקנות – רשימת הקניות מלוח הצוות',
+  '• קניות: כרוב, מיונז, נייר סופג – הוספה לרשימת הקניות (גם בלי פסיקים)',
+  '• מחק מהקניות מיונז – הסרה מהרשימה',
   '• פריטים חדשים – סלטים/מוצרים שעובדים הוסיפו וממתינים לאישורך',
   '🥗 מעקב ייצור סלטים (נשמר בגיליון, לשונית "מעקב ייצור"):',
   '• יוצר: חומוס 20 קופסאות, מטבוחה 15 – מחזיק 14 יום',
@@ -561,6 +563,11 @@ function kta_ownerCmd_(q, ch, depth) {
   }
   else if (/^(נתח|ניתוח|מה לבשל ל|מה צריך ל)\s*(ה)?הזמנה\s+[A-Za-z]{0,3}-?\d{3,}/.test(t)) r = kta_analyzeOrder_(t.match(/הזמנה\s+([A-Za-z]{0,3}-?\d{3,}(?:-\d+)?)/)[1]);
   else if (/^(בדיקת|בדוק)\s+מתכונים/.test(t)) r = { ok: true, text: kta_recipesText_(true).info };
+  else if (CacheService.getScriptCache().get('kta_shopwait') && !/^(עזרה|ביטול|בטל)/.test(t) && !/רשימת (ה)?קניות|^מה /.test(t)) r = kta_shopChat_(t);
+  else if (/^(מחק|תמחק|הסר|תסיר|הורד|תוריד)\s+(מ)?(ה)?(רשימת )?(ה)?קניות\s*[:\-]?\s*(.+)/.test(t)) r = kta_shopRemove_(t.match(/קניות\s*[:\-]?\s*(.+)/)[1]);
+  else if (/^(תוסיף|הוסף|תעלה|העלה|תכניס|הכנס|תרשום|רשום|שים|תשים)\s.{0,25}קניות|^(קניות|לקנות|צריך לקנות|חסר לנו|חסרים|חסר)\s*[:\-]/.test(t) || /^צריך לקנות\s+\S/.test(t)) {
+    r = kta_shopChat_(t.replace(/^(תוסיף|הוסף|תעלה|העלה|תכניס|הכנס|תרשום|רשום|שים|תשים)\s.{0,25}?קניות|^(צריך לקנות|לקנות|קניות|חסר לנו|חסרים|חסר)/, '').replace(/^\s*(את\s+)?(זה|אלה|הבאים)?\s*[:\-]?/, ''));
+  }
   else if (/רשימת (ה)?קניות|מה (צריך|חסר) (לקנות|בחנות)|מה חסר$/.test(t)) {
     const L = kta_shopList_();
     r = { ok: true, text: L.need.length ? '🛒 צריך לקנות (' + L.need.length + '):\n' + L.need.map(x => '• ' + x.name + (x.qty ? ' – ' + x.qty : '') + (x.note ? ' (' + x.note + ')' : '')).join('\n') : '🛒 רשימת הקניות ריקה.',
@@ -731,9 +738,10 @@ function kta_catalog_() {
   const sh = kta_tab_(KTA_CAT_TAB, KTA_CAT_COLS);
   return { sh, rows: kta_rows_(sh, 7).map(r => ({ row: r.row, type: r[0], name: r[1], status: r[2], price: r[3], added: r[4], by: r[5], note: r[6] })).filter(x => x.name) };
 }
-function kta_newItem_(type, name, by) {   // נרשם פעם אחת + מייל לבעל העסק
+function kta_newItem_(type, name, by) {   // נרשם פעם אחת + מייל לבעל העסק (מה שהמנהל מוסיף – מאושר מיד)
   const { sh, rows } = kta_catalog_(), k = kta_norm_(name);
   if (rows.some(r => r.type === type && kta_norm_(r.name) === k)) return;
+  if (KTA_WHO === 'מנהל') { sh.appendRow([type, name, type === 'סלט' ? 'מאושר – להוסיף לאתר' : 'מאושר', '', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), 'מנהל', '']); return; }
   sh.appendRow([type, name, 'חדש', '', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), String(by || KTA_WHO || '').slice(0, 30), '']);
   try {
     const to = (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail();
@@ -763,6 +771,56 @@ function kta_shop_(o) {
     if (!r) return { ok: false, text: 'הפריט לא נמצא.' };
     sh.getRange(r.row, 7, 1, 3).setValues([o.undo ? ['צריך', '', ''] : ['נקנה', now, String(o.by || KTA_WHO || '').slice(0, 30)]]);
   }
+}
+const KTA_SHOP_BASE = ["פחיות קוקה קולה", "פחיות קולה זירו", "פחיות ספרייט", "פחיות פאנטה", "פחיות סודה", "קוקה קולה 1.5 ל'", "קוקה קולה זירו 1.5 ל'", "ספרייט 1.5 ל'", "פאנטה 1.5 ל'", "מים מינרליים 1.5 ל'", "בקבוקי מים קטנים", "סודה 1.5 ל'", "מיץ ענבים", "יין לקידוש", "שתייה 2 ל'", "קמח", "סוכר", "סוכר חום", "מלח", "פלפל שחור", "פפריקה", "כמון", "כורכום", "בהרט", "אבקת מרק", "שמן קנולה", "שמן זית", "חומץ", "רסק עגבניות", "אורז", "עדשים", "גריסים", "שעועית לבנה (לצ'ולנט)", "חומוס יבש", "טחינה גולמית", "מיונז", "צ'ילי מתוק", "רוטב סויה", "פירורי לחם", "פנקו", "אטריות (לקוגל)", "שמרים", "ממרח שוקולד", "אבקת אפייה", "תפוחי אדמה", "בצל", "שום", "גזר", "עגבניות", "מלפפונים", "חצילים", "פלפלים אדומים", "פלפל חריף", "כרוב לבן", "כרוב סגול", "סלק", "סלרי", "לימונים", "פטרוזיליה", "כוסברה", "שמיר", "שעועית ירוקה", "אפונה וגזר קפוא", "עוף שלם", "פרגיות", "חזה עוף (שניצל)", "כרעיים", "בשר לצלי", "בשר טחון", "בשר ראש", "קישקע", "ביצים", "סלמון", "נילוס", "דג לחריימה", "פילה דג", "קופסאות 270", "קופסאות 140", "קופסאות 500", "מכסים", "מגשי אלומיניום", "נייר כסף", "ניילון נצמד", "שקיות", "כפפות", "מפיות", "כלים חד\"פ", "נייר לקופה", "מדבקות תוקף", "סבון כלים", "אקונומיקה", "נייר מגבת", "שקיות זבל", "ספוגים"];
+const KTA_SHOP_HEAD = /^(נייר|שמן|קופסאות|קופסא|שקיות|פחיות|מיץ|חזה|בשר|פלפל|כרוב|סבון|מגשי|מגש|אבקת|רוטב|רסק|ממרח|תבניות|תבנית|כלים|שעועית|מים|בקבוקי|מגבות|קרם|גבינת|חלב|שוקולד|קמח|סוכר|תפוחי|ביצי|עלי|צלחות|כוסות|סכו"?ם|ניילון)$/;
+function kta_shopKnown_() {
+  const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS);
+  return [...new Set([...KTA_SHOP_BASE, ...kta_rows_(sh, 9).map(r => r[2]).filter(Boolean), ...kta_catalog_().rows.filter(c => c.type === 'קנייה').map(c => c.name)])];
+}
+/* פירוק "כרוב מיונז תבניות לעוגות נייר סופג" לפריטים: Gemini ואם לא זמין – כללים פשוטים */
+function kta_shopParse_(t, known) {
+  t = String(t || '').replace(/^[\s:–-]+/, '').trim();
+  if (!t) return [];
+  if (kta_aiKey_()) {
+    const out = kta_gemini_(['אתה מפרק רשימת קניות של מעדנייה לפריטים נפרדים.', 'החזר JSON בלבד: {"items":[{"name":string,"qty":string}]}',
+      'שמור על מילים שהולכות יחד כפריט אחד (למשל "נייר סופג", "תבניות לעוגות", "שמן זית"). qty רק אם נאמרה כמות, אחרת "".',
+      'אם הפריט זהה לפריט מהרשימה הקיימת – השתמש בשם שלה בדיוק: ' + known.slice(0, 250).join(', '), 'אל תוסיף פריטים שלא נכתבו.'].join('\n'), t, true, 600);
+    try { const j = JSON.parse(String(out || '').replace(/^```json|```$/g, '')); if (j && Array.isArray(j.items) && j.items.length) return j.items.filter(x => x && x.name).map(x => ({ name: String(x.name).trim(), qty: String(x.qty || '').trim() })); } catch (e) { }
+  }
+  const K = {}; known.forEach(n => K[kta_norm_(n)] = n);
+  const one = w => !!K[kta_norm_(w)] || known.some(n => kta_norm_(n).split(' ')[0] === kta_norm_(w) && kta_norm_(n).split(' ').length === 1);
+  const parts = /[,،;\n]/.test(t) ? t.split(/[,،;\n]+/) : null, items = [];
+  const push = (name, qty) => { name = name.trim(); if (name) items.push({ name: K[kta_norm_(name)] || name, qty: qty || '' }); };
+  if (parts) { parts.forEach(p => { const m = p.trim().match(/^(.*?)(?:\s+[-–]?\s*(\d+(?:[.,]\d+)?\s*\S*))?$/); if (m) push(m[1], m[2]); }); return items; }
+  const w = t.split(/\s+/);
+  for (let i = 0; i < w.length;) {
+    let took = 0;
+    for (let k = Math.min(4, w.length - i); k >= 2 && !took; k--) if (K[kta_norm_(w.slice(i, i + k).join(' '))]) { push(w.slice(i, i + k).join(' ')); took = k; }
+    if (took) { i += took; continue; }
+    if (/^\d/.test(w[i]) && items.length) { items[items.length - 1].qty = (w[i] + (w[i + 1] && !one(w[i + 1]) && /^(ק"?ג|קג|יח|יחידות|ליטר|ל'|שקיות|ארגזים|קרטונים|חבילות|בקבוקים)$/.test(w[i + 1]) ? ' ' + w[++i] : '')); i++; continue; }
+    let name = w[i];
+    while (w[i + 1] && !/^\d/.test(w[i + 1]) && (/^(ל|ב|של|עם|ל-)/.test(w[i + 1]) && !one(w[i + 1]) || (KTA_SHOP_HEAD.test(name.split(' ').pop()) && name.split(' ').length === 1 && !one(w[i + 1])))) name += ' ' + w[++i];
+    push(name); i++;
+  }
+  return items;
+}
+function kta_shopChat_(text) {
+  const known = kta_shopKnown_(), items = kta_shopParse_(text, known);
+  if (!items.length) { CacheService.getScriptCache().put('kta_shopwait', '1', 600); return { ok: true, text: '🛒 מה להוסיף לרשימת הקניות? כתוב את המוצרים (אפשר בשורה אחת או עם פסיקים).' }; }
+  CacheService.getScriptCache().remove('kta_shopwait');
+  const kn = known.map(kta_norm_);
+  items.forEach(x => x.isNew = kn.indexOf(kta_norm_(x.name)) < 0);
+  kta_shop_({ action: 'agentShopAdd', items, by: 'דב (צ\'אט)' });
+  const L = kta_shopList_();
+  return { ok: true, text: '✅ נוסף לרשימת הקניות (' + items.length + '):\n' + items.map(x => '• ' + x.name + (x.qty ? ' – ' + x.qty : '')).join('\n') +
+    '\n\n🛒 סה"כ ברשימה: ' + L.need.length + '\nמשהו התפצל לא נכון? כתוב "מחק מהקניות X" או תקן בלוח.', links: [{ t: '📋 לוח הצוות', u: KTA_BOARD_URL }] };
+}
+function kta_shopRemove_(name) {
+  const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS), k = kta_norm_(name), rows = kta_rows_(sh, 9).filter(r => r[6] === 'צריך' && (kta_norm_(r[2]) === k || kta_norm_(r[2]).indexOf(k) > -1));
+  if (!rows.length) return { ok: true, text: 'לא מצאתי "' + name + '" ברשימת הקניות.' };
+  rows.reverse().forEach(r => sh.deleteRow(r.row));
+  return { ok: true, text: '🗑️ הוסר מהקניות: ' + rows.map(r => r[2]).join(', ') };
 }
 function kta_shopList_() {
   const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS), all = kta_rows_(sh, 9).filter(r => r[2]), cut = Date.now() - 2 * 86400000;
@@ -1024,7 +1082,8 @@ function kta_gemini_(sys, q, json, maxTok) {
   if (!key) { KTA_AI_ERR = 'אין מפתח'; return null; }
   if (!kta_rate_('ai_day', KTA_CFG.AI_DAILY_CAP, 86400)) { KTA_AI_ERR = 'הגעת למכסה היומית של הסוכן'; return null; }
   let model = kta_aiModel_(key);
-  for (let attempt = 0; attempt < 2 && model; attempt++) {
+  const tried = [];
+  for (let attempt = 0; attempt < 4 && model; attempt++) {
     try {
       const cfg = { maxOutputTokens: maxTok || 1024 };
       if (json) cfg.responseMimeType = 'application/json';
@@ -1041,6 +1100,9 @@ function kta_gemini_(sys, q, json, maxTok) {
       if (j.error) {
         KTA_AI_ERR = model + ': ' + (j.error.message || r.getResponseCode());
         if (r.getResponseCode() === 404 || /not found|not supported|deprecat/i.test(j.error.message || '')) { CacheService.getScriptCache().remove('kta_aimodel'); model = kta_aiModel_(key, model); continue; }
+        if ([429, 500, 503].indexOf(r.getResponseCode()) > -1 || /high demand|overloaded|unavailable|try again/i.test(j.error.message || '')) {   // עומס – מנסים דגם אחר (בלי לשנות את הדגם הקבוע)
+          tried.push(model); model = kta_aiAlt_(key, tried); continue;
+        }
         return null;
       }
       const out = (((j.candidates || [])[0] || {}).content || {}).parts;
@@ -1050,6 +1112,18 @@ function kta_gemini_(sys, q, json, maxTok) {
     } catch (e) { KTA_AI_ERR = String(e); return null; }
   }
   return null;
+}
+function kta_aiAlt_(key, tried) {   // דגם חלופי כשהראשי עמוס
+  const c = CacheService.getScriptCache();
+  let names = (c.get('kta_ainames') || '').split(',').filter(Boolean);
+  if (!names.length) {
+    try {
+      const j = JSON.parse(UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { muteHttpExceptions: true, headers: { 'x-goog-api-key': key } }).getContentText());
+      names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).indexOf('generateContent') > -1).map(m => String(m.name).replace(/^models\//, ''));
+      c.put('kta_ainames', names.join(','), 21600);
+    } catch (e) { return null; }
+  }
+  return KTA_AI_PREF.find(x => names.indexOf(x) > -1 && tried.indexOf(x) < 0) || null;
 }
 function kta_aiTest_() {
   const key = kta_aiKey_();
