@@ -159,7 +159,7 @@ function render(r){last=r;shopNames=[...new Set([...(r.shopNames||[]),...SHOP_AL
     return '<div class="card '+cls+'" data-id="'+esc(x.id)+'"><h2>'+esc(x.name)+'</h2><div class="big">'+x.left+(x.left!==x.qty?' / '+x.qty:'')+' '+esc(x.unit)+'</div>'+
     '<div class="meta">יוצר '+short(x.date)+' · תקף עד <b>'+esc(x.exp)+'</b></div><span class="badge">'+badge(x.daysLeft)+'</span>'+
     '<div class="acts"><button data-a="left">עדכן כמה נשאר</button><button data-a="thr" class="thr">נזרק</button></div><div class="slot"></div></div>'}).join('')}
-function renderShop(r){const L=r.shop||{need:[],bought:[]};$('cK').textContent='('+L.need.length+')';
+function renderShop(r){if(!r.shop){$('cK').textContent='';$('shopView').innerHTML='<div class="empty" style="color:var(--bad);font-weight:700">'+'⚠️ השרת עדיין בגרסה הישנה – רשימת הקניות לא נשמרת. צריך להדביק את agent.gs החדש בסקריפט, להריץ kta_setupAgent ולפרסם גרסה חדשה (Deploy ← Manage deployments ← New version).'+'</div>';return}const L=r.shop;$('cK').textContent='('+L.need.length+')';
   $('shopView').innerHTML=(L.need.length?'<button class="share" id="shareBtn">📤 שליחת הרשימה בוואטסאפ</button>':'')+
    (L.need.length?L.need.map(x=>'<div class="si" data-sid="'+esc(x.id)+'"><button class="ck" data-a="buy" aria-label="נקנה"></button><div class="grow"><div class="nm">'+esc(x.name)+(x.qty?' · '+esc(x.qty):'')+'</div><div class="sm">'+[x.note,x.by,String(x.added).slice(0,5)].filter(Boolean).map(esc).join(' · ')+'</div></div></div>').join('')
     :'<div class="empty">אין מה לקנות כרגע 👍<br>לחצו "🛒 צריך לקנות" כדי להוסיף.</div>')+
@@ -201,9 +201,9 @@ $('freeAdd').onclick=freeAdd;$('free').addEventListener('keydown',e=>{if(e.key==
 $('free').addEventListener('input',()=>{const v=$('free').value,sim=v.trim()?check(v,shopNames):null;$('freeHint').innerHTML=sim?hintHtml(sim,'פריט'):''});
 $('freeHint').onclick=e=>{if(e.target.dataset.pick){$('free').value=e.target.dataset.pick;$('freeHint').innerHTML=''}};
 new MutationObserver(cart).observe($('srows'),{childList:true});
-$('sgo').onclick=()=>{if($('free').value.trim())freeAdd();const items=[...$('srows').children].map(d=>{const n=d.querySelector('.sn').value.trim();return {name:n,qty:d.querySelector('.q').value.trim(),isNew:!!(n&&check(n,shopNames))}}).filter(x=>x.name);
+$('sgo').onclick=()=>{if(last&&!last.shop)return $('serr').textContent='⚠️ השרת עדיין בגרסה הישנה – רשימת הקניות לא נשמרת. צריך להדביק את agent.gs החדש בסקריפט, להריץ kta_setupAgent ולפרסם גרסה חדשה (Deploy ← Manage deployments ← New version).';if($('free').value.trim())freeAdd();const items=[...$('srows').children].map(d=>{const n=d.querySelector('.sn').value.trim();return {name:n,qty:d.querySelector('.q').value.trim(),isNew:!!(n&&check(n,shopNames))}}).filter(x=>x.name);
   if(!items.length)return $('serr').textContent='כתבו מוצר ולחצו "הוסף", או בחרו מהרשימה';$('sgo').disabled=true;
-  api({action:'agentShopAdd',items,by:by()}).then(r=>{$('sgo').disabled=false;if(!r.ok)return $('serr').textContent=r.text;$('shopForm').classList.remove('on');render(r);setView('K');toast('נוסף לרשימה ✓ ('+items.length+')')}).catch(()=>{$('sgo').disabled=false;$('serr').textContent='לא נשמר – אין חיבור'})};
+  api({action:'agentShopAdd',items,by:by()}).then(r=>{$('sgo').disabled=false;if(!r.ok)return $('serr').textContent=r.text||(r.error?'⚠️ השרת עדיין בגרסה הישנה – רשימת הקניות לא נשמרת. צריך להדביק את agent.gs החדש בסקריפט, להריץ kta_setupAgent ולפרסם גרסה חדשה (Deploy ← Manage deployments ← New version).':'שגיאה');$('shopForm').classList.remove('on');render(r);setView('K');toast('נוסף לרשימה ✓ ('+items.length+')')}).catch(()=>{$('sgo').disabled=false;$('serr').textContent='לא נשמר – אין חיבור'})};
 function load(){if(!KEY){$('login').classList.add('on');return}if(busy)return;busy=true;
   api({action:'agentBoard'}).then(r=>{busy=false;if(r.auth===false){KEY='';try{localStorage.removeItem('kta_staff')}catch(e){};$('lerr').textContent=r.text;$('login').classList.add('on');return}
     if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>{busy=false;toast('אין חיבור לשרת – מנסה שוב בעוד דקה')})}
