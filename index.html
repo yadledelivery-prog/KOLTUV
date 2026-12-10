@@ -564,7 +564,13 @@ function showBon(d){
       apiCall({action:'pay',id:d.oid,key:k,amount:amt,via:$b('payVia').value,verified:d.totalNum}).then(r=>{$b('payBtn').disabled=false;$b('payAmt').value='';showSt(r)}).catch(()=>{$b('payBtn').disabled=false;showSt(null)})};
     const showSt=r=>{if(r&&r.ok){window.__curSt=r.status;const tot=r.total||d.totalNum||0,pd=r.paid||0;
       if(pd>0)$b('payLog').textContent=`שולם ${pd} ₪ מתוך ${tot} ₪ · יתרה ${Math.max(0,tot-pd)} ₪`+(r.payments?'\n'+r.payments:'');
-      if(!$b('payAmt').value&&tot)$b('payAmt').value=Math.max(0,tot-pd)||'';}$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}};
+      if(!$b('payAmt').value&&tot)$b('payAmt').value=Math.max(0,tot-pd)||'';}$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}if(r&&r.error==='הזמנה לא נמצאה'&&!document.getElementById('srvCreate')){const cb=document.createElement('button');cb.id='srvCreate';cb.className='p';cb.textContent='➕ צור את ההזמנה במערכת';cb.style.cssText='width:100%;margin-top:8px';
+      cb.onclick=()=>{cb.disabled=true;cb.textContent='יוצר…';const mv=n=>{const m=d.meta.find(x=>n.test(x[0]));return m?m[1]:''};
+        const type=/\/shabbat\//.test(location.pathname)?'shabbat':/\/thursday\//.test(location.pathname)?'thursday':'event';
+        const P=bonPayload();apiCall({action:'new',type,id:d.oid||d.id,payload:P.raw,code:d.code,name:mv(/לקוח|שם/),phone:mv(/טלפון/),when:mv(/איסוף|משלוח|מועד/),claimed:d.totalNum,text:d.priced,kind:d.kind})
+        .then(x=>{if(!x||!x.ok)throw 0;d.oid=x.id;cb.remove();$b('srvStatus').innerHTML='✅ ההזמנה נוצרה במערכת ('+bonEsc(x.id)+') – עכשיו לחצו "הדפס בקופה"'})
+        .catch(()=>{cb.disabled=false;cb.textContent='➕ צור את ההזמנה במערכת (נסו שוב)'})};
+      $b('srvStatus').after(cb)}};
     if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
     document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
       btn.disabled=true;$b('srvStatus').textContent='שומר…';
