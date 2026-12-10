@@ -499,6 +499,9 @@ const ALC_CHOLENT = [
   {id:'gachnun', name:'גחנון', price:15, unitType:'unit', unitLabel:'יחידה'},
   {id:'kugel_potato', name:'קוגל תפו"א', price:20, unitType:'unit', unitLabel:'יחידה'},
   {id:'kugel_jerusalem', name:'קוגל ירושלמי (כ-5 משולשים)', price:25, unitType:'unit', unitLabel:'יחידה'},
+  // פריטים פנימיים (hidden) – לא מוצגים ללקוחות, רק להזמנות שהבעלים רושם בעצמו
+  {id:'yaptzuk', name:"יאפצ'וק", price:0, unitType:'unit', unitLabel:'מנה', hidden:true},
+  {id:'beef_slice', name:'פרוסת בקר', price:0, unitType:'unit', unitLabel:'פרוסה', hidden:true},
   {id:'schnitzel_extra', name:'שניצלים', price100:SCHNITZEL_PRICE100, weights:SCHNITZEL_WEIGHTS},
 ];
 
@@ -1733,7 +1736,7 @@ function renderStep(){
       <h2 class="step-title">${tui('חמין ותוספותיו')}</h2>
       ${hero('cholent')}
       <p class="step-sub">${tui('שבת בבוקר — לפי משקל או יחידה.')}</p>
-      ${ALC_CHOLENT.map(it=>alcGroupRow('cholent', it, ALC_CHOLENT_FLAT)).join('')}
+      ${ALC_CHOLENT.filter(it=>!it.hidden).map(it=>alcGroupRow('cholent', it, ALC_CHOLENT_FLAT)).join('')}
     `;
   }
 

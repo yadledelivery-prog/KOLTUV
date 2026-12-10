@@ -108,7 +108,7 @@ function shabbatBody() {
   ${alc('🐟 מנה ראשונה – בחירה חופשית', S.ALC_FIRST)}
   ${alc('🍗 מנה עיקרית', S.ALC_MAINS)}
   ${alc('🍚 תוספות', S.ALC_SIDES)}
-  ${alc('🍲 צ\'ולנט', S.ALC_CHOLENT)}
+  ${alc('🍲 צ\'ולנט', S.ALC_CHOLENT.filter(x=>!x.hidden))}
   ${alc('🌙 סעודה שלישית ומאפים', S.ALC_THIRD)}
   <div class="sec"><h2>🥗 סלטים</h2>
     ${row('קופסה 270 מ"ל', nis(S.s270))}<div class="lst">${S.ALC_SALADS.filter(n => n !== S.herring && !S.small.includes(n)).map(esc).join(' · ')}</div>
