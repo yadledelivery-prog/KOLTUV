@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="kt-agent">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -179,5 +179,7 @@ ib.onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;ib.st
 addEventListener('appinstalled',()=>ib.style.display='none');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון, גובר על העיצוב המקורי) -->
+<link rel="stylesheet" href="../theme/theme.css">
 </body>
 </html>
