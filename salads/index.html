@@ -65,9 +65,14 @@ nav button.on{background:var(--g);color:#fff}
 .pi{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
 .pi .tp{display:inline-block;font-size:.8rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#e2e8ea;margin-left:6px}
 .pi .bt{display:flex;gap:8px;margin-top:8px}.pi .bt button{flex:1;border:0;border-radius:10px;padding:9px;font-weight:800}
-#pend,#shopForm{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:14px}
-#pend.on,#shopForm.on{display:flex}
+#pend,#shopForm,#updForm{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:14px}
+#pend.on,#shopForm.on,#updForm.on{display:flex}
 @media print{nav,#ownerBar,.share,.si .ck{display:none!important}header .hb,.acts,.legend,#toast{display:none!important}body{background:#fff}main{display:block}.card{break-inside:avoid;box-shadow:none;border:1px solid #999;border-right:8px solid var(--c);margin:0 0 6px;padding:8px}.card h2{font-size:1.1rem}}
+.updwrap{padding:10px 12px 90px}.upd{background:#fff;border-radius:14px;padding:12px 14px;margin:0 0 10px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-right:5px solid var(--g)}
+.upd.done{opacity:.55;border-right-color:#9aa}.upd h4{margin:2px 0 4px;font-size:1.08rem}.upd .meta{font-size:.82rem;color:#667}.upd .txt{white-space:pre-wrap;margin:6px 0}
+.upd .area{display:inline-block;background:#eef3f4;border-radius:20px;padding:1px 9px;font-size:.8rem;font-weight:700;margin-left:6px}.upd a{color:var(--g);font-weight:700;word-break:break-all}
+.upd .ub{border:0;border-radius:10px;padding:7px 12px;font-weight:700;background:#e2e8ea;margin-top:6px}.upd .nt{background:#fff8e1;border-radius:8px;padding:5px 8px;margin-top:6px;font-size:.9rem}
+#updForm textarea{width:100%;min-height:110px;font:inherit;font-size:16px;padding:10px;border:1px solid #ccd;border-radius:10px;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -75,14 +80,16 @@ nav button.on{background:var(--g);color:#fff}
   <h1>📋 לוח צוות<small id="sub">כָּל טוּב · סלטים וקניות</small></h1>
   <button class="hb add" id="addBtn">＋ אצווה</button>
   <button class="hb add" id="shopBtn" style="background:#ffb300;color:#3a2a00">🛒 צריך לקנות</button>
+  <button class="hb add" id="updBtn" style="display:none;background:#5b4bd6">＋ עדכון</button>
   <button class="hb" id="refBtn" title="רענון">⟳</button>
   <button class="hb" onclick="print()" title="הדפסה">🖨️</button>
 </header>
-<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button></nav>
+<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button><button id="tU">📌 עדכונים <span id="cU"></span></button></nav>
 <div id="ownerBar" class="hidden"></div>
 <div class="legend" id="legend"><span style="--c:var(--ok)">בתוקף</span><span style="--c:#f0a400">נשארו יומיים או פחות</span><span style="--c:var(--bad)">פג תוקף – לא להגיש</span></div>
 <main id="list"><div class="empty">טוען…</div></main>
 <section class="shopwrap hidden" id="shopView"></section>
+<section class="updwrap hidden" id="updView"></section>
 
 <div id="login"><div class="box">
   <h3>כניסת צוות</h3>
@@ -125,6 +132,16 @@ nav button.on{background:var(--g);color:#fff}
   <button class="x" id="px" aria-label="סגור">×</button><h3>🆕 פריטים חדשים לאישור</h3>
   <div id="plist"></div>
 </div></div>
+<div id="updForm"><div class="box">
+  <button class="x" id="ux" aria-label="סגור">×</button><h3>📌 עדכון חדש</h3>
+  <label for="ua">תחום</label><select id="ua"><option>כל טוב – כללי</option><option>צוות עובדים</option><option>סושיאל ופרסום</option><option>משימה לדב</option><option>ספקים והזמנות</option><option>אחר</option></select>
+  <label for="ut">נושא</label><input id="ut" maxlength="80" placeholder="במשפט אחד – על מה העדכון">
+  <label for="uxx">פרטים</label><textarea id="uxx" maxlength="3000" placeholder="מה נעשה, מה סוכם, מה צריך ממך…"></textarea>
+  <label for="ul">קישור (לא חובה – דרייב, תמונה, פוסט)</label><input id="ul" type="url" dir="ltr" placeholder="https://">
+  <label for="ub">מי שולח</label><input id="ub" maxlength="30">
+  <div class="err" id="uerr"></div>
+  <button class="go" id="ugo">שליחה</button>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -151,7 +168,7 @@ const il=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'.'+m+'.'+y};
 const short=s=>String(s).slice(0,5);
 function badge(n){return n<0?'פג לפני '+(-n)+(n===-1?' יום':' ימים'):n===0?'היום יום אחרון!':n===1?'פג מחר':'נשארו '+n+' ימים'}
 function render(r){last=r;shopNames=[...new Set([...(r.shopNames||[]),...SHOP_ALL,...((r.shop&&r.shop.history)||[])])];ignored=r.ignored||[];
-  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
+  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
   $('sub').textContent='כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
   names=[...new Set([...(r.names||[]),...SITE_SALADS])];$('names').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
   if(!r.rows.length){$('list').innerHTML='<div class="empty">אין סלטים פתוחים ברשימה. לחצו "＋ אצווה" כדי להוסיף.</div>';return}
@@ -177,8 +194,16 @@ $('ownerBar').onclick=()=>$('pend').classList.add('on');$('px').onclick=()=>$('p
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const pi=b.closest('.pi');b.disabled=true;
   api({action:'agentItemDecide',row:pi.dataset.row,decision:b.dataset.d,price:pi.querySelector('.pp').value,rename:pi.querySelector('.pn').value}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast(b.dataset.d==='approve'?'אושר ✓':'סומן חד־פעמי');if(!(r.pending||[]).length&&!(r.toSite||[]).length)$('pend').classList.remove('on')}).catch(()=>toast('לא נשמר – אין חיבור'))});
 /* טאבים */
-function setView(v){view=v;$('tS').classList.toggle('on',v==='S');$('tK').classList.toggle('on',v==='K');$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K')}
-$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');
+function setView(v){view=v;$('tS').classList.toggle('on',v==='S');$('tK').classList.toggle('on',v==='K');$('tU').classList.toggle('on',v==='U');$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('addBtn').style.display=v==='U'?'none':'';$('shopBtn').style.display=v==='U'?'none':'';$('updBtn').style.display=v==='U'?'':'none'}
+$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');
+/* עדכונים (מזכירות / סושיאל) */
+function renderUpd(r){if(!r.upd){$('cU').textContent='';$('updView').innerHTML='<div class="empty" style="color:var(--bad);font-weight:700">⚠️ השרת עדיין בגרסה הישנה – צריך להדביק את agent.gs החדש ולפרסם גרסה חדשה.</div>';return}
+  const open=r.upd.filter(u=>u.status!=='טופל');$('cU').textContent=open.length?'('+open.length+')':'';
+  $('updView').innerHTML=r.upd.length?r.upd.map(u=>'<div class="upd'+(u.status==='טופל'?' done':'')+'" data-id="'+esc(u.id)+'"><div class="meta"><span class="area">'+esc(u.area)+'</span>'+esc(u.at)+' · '+esc(u.by||'')+' · <b>'+esc(u.status)+'</b>'+(u.doneAt?' '+esc(u.doneAt):'')+'</div><h4>'+esc(u.title)+'</h4>'+(u.text?'<div class="txt">'+esc(u.text)+'</div>':'')+(u.link?'<a href="'+esc(u.link)+'" target="_blank" rel="noopener">🔗 פתיחת הקישור</a>':'')+(u.note?'<div class="nt">💬 '+esc(u.note)+'</div>':'')+(r.owner?'<div><button class="ub" data-act="'+(u.status==='טופל'?'undo':'done')+'">'+(u.status==='טופל'?'↩ החזרה לפתוח':'✔ טופל')+'</button> <button class="ub" data-act="note">💬 הערה</button></div>':'')+'</div>').join(''):'<div class="empty">אין עדכונים עדיין. לחצו "＋ עדכון" כדי לשלוח.</div>'}
+$('updView').addEventListener('click',e=>{const b=e.target.closest('button.ub');if(!b)return;const id=b.closest('.upd').dataset.id;let note;
+  if(b.dataset.act==='note'){note=prompt('הערה לעדכון:');if(note==null)return}
+  b.disabled=true;api({action:'agentUpdSet',id,act:b.dataset.act,note}).then(r=>{if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>{b.disabled=false;toast('אין חיבור')})});
+$('ux').onclick=()=>$('updForm').classList.remove('on');
 /* קניות */
 $('shopView').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='shareBtn'){const L=last.shop.need;const t='🛒 צריך לקנות – כל טוב ('+new Date().toLocaleDateString('he-IL')+'):\n'+L.map(x=>'• '+x.name+(x.qty?' – '+x.qty:'')+(x.note?' ('+x.note+')':'')).join('\n');open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
@@ -204,6 +229,12 @@ new MutationObserver(cart).observe($('srows'),{childList:true});
 $('sgo').onclick=()=>{if(last&&!last.shop)return $('serr').textContent='⚠️ השרת עדיין בגרסה הישנה – רשימת הקניות לא נשמרת. צריך להדביק את agent.gs החדש בסקריפט, להריץ kta_setupAgent ולפרסם גרסה חדשה (Deploy ← Manage deployments ← New version).';if($('free').value.trim())freeAdd();const items=[...$('srows').children].map(d=>{const n=d.querySelector('.sn').value.trim();return {name:n,qty:d.querySelector('.q').value.trim(),isNew:!!(n&&check(n,shopNames))}}).filter(x=>x.name);
   if(!items.length)return $('serr').textContent='כתבו מוצר ולחצו "הוסף", או בחרו מהרשימה';$('sgo').disabled=true;
   api({action:'agentShopAdd',items,by:by()}).then(r=>{$('sgo').disabled=false;if(!r.ok)return $('serr').textContent=r.text||(r.error?'⚠️ השרת עדיין בגרסה הישנה – רשימת הקניות לא נשמרת. צריך להדביק את agent.gs החדש בסקריפט, להריץ kta_setupAgent ולפרסם גרסה חדשה (Deploy ← Manage deployments ← New version).':'שגיאה');$('shopForm').classList.remove('on');render(r);setView('K');toast('נוסף לרשימה ✓ ('+items.length+')')}).catch(()=>{$('sgo').disabled=false;$('serr').textContent='לא נשמר – אין חיבור'})};
+$('updBtn').onclick=()=>{['ut','uxx','ul'].forEach(i=>$(i).value='');$('ub').value=by();$('uerr').textContent='';$('updForm').classList.add('on');setTimeout(()=>$('ut').focus(),50)};
+$('ugo').onclick=()=>{const t=$('ut').value.trim(),x=$('uxx').value.trim(),l=$('ul').value.trim(),w=$('ub').value.trim();
+  if(!t){$('uerr').textContent='חסר נושא';return}if(l&&!/^https?:\/\//.test(l)){$('uerr').textContent='קישור צריך להתחיל ב-https://';return}
+  try{if(w)localStorage.setItem('kta_by',w)}catch(e){}
+  $('ugo').disabled=true;api({action:'agentUpdAdd',area:$('ua').value,title:t,text:x,link:l,by:w}).then(r=>{$('ugo').disabled=false;if(!r.ok){$('uerr').textContent=r.text||'שגיאה';return}$('updForm').classList.remove('on');toast('✔ העדכון נשלח');render(r);setView('U')}).catch(()=>{$('ugo').disabled=false;$('uerr').textContent='אין חיבור לשרת – נסו שוב'})};
+if(/[?&#]tab=upd/.test(location.href))setTimeout(()=>setView('U'),0);
 function load(){if(!KEY){$('login').classList.add('on');return}if(busy)return;busy=true;
   api({action:'agentBoard'}).then(r=>{busy=false;if(r.auth===false){KEY='';try{localStorage.removeItem('kta_staff')}catch(e){};$('lerr').textContent=r.text;$('login').classList.add('on');return}
     if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>{busy=false;toast('אין חיבור לשרת – מנסה שוב בעוד דקה')})}

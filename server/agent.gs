@@ -225,7 +225,7 @@ function kta_handle(e) {
     const lang = o.lang === 'he' || !o.lang ? 'he' : 'en';
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
-    if (/^agent(Board|Shop|ItemDecide)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (/^agent(Board|Shop|ItemDecide|Upd)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), k = String(o.key || '').trim();
@@ -752,6 +752,38 @@ function kta_newItem_(type, name, by) {   // נרשם פעם אחת + מייל �
 }
 const kta_norm_ = s => String(s || '').replace(/["'״׳()\-.,]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
+/* ---- עדכונים מהמזכירות / סושיאל (לשונית "עדכונים") ---- */
+const KTA_UPD_TAB = 'עדכונים', KTA_UPD_COLS = ['מזהה', 'נשלח', 'תחום', 'נושא', 'פרטים', 'קישור', 'מי שלח', 'סטטוס', 'טופל ב', 'הערת מנהל'];
+function kta_upd_(o) {
+  const sh = kta_tab_(KTA_UPD_TAB, KTA_UPD_COLS), now = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+  if (o.action === 'agentUpdAdd') {
+    const title = String(o.title || '').trim().slice(0, 80), text = String(o.text || '').trim().slice(0, 3000), link = /^https?:\/\//.test(String(o.link || '')) ? String(o.link).slice(0, 500) : '';
+    const area = String(o.area || 'כללי').slice(0, 30), who = String(o.by || KTA_WHO || '').slice(0, 30);
+    if (!title) return { ok: false, text: 'חסר נושא לעדכון.' };
+    sh.appendRow(['U' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMddHHmmss'), now, area, title, text, link, who, 'חדש', '', '']);
+    kta_logRow_('לוח צוות', who, 'עדכון', area + ': ' + title, '');
+    try {
+      const to = (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail();
+      MailApp.sendEmail({ to, name: 'לוח צוות כל טוב', subject: '📌 עדכון חדש (' + area + '): ' + title,
+        body: (who ? who + ' שלח/ה עדכון:\n\n' : '') + title + '\n\n' + text + (link ? '\n\nקישור: ' + link : '') + '\n\nכל העדכונים: ' + KTA_BOARD_URL + '?tab=upd' });
+    } catch (e) { }
+  }
+  if (o.action === 'agentUpdSet') {
+    if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מסמן עדכונים.' };
+    const r = kta_rows_(sh, 10).find(x => x[0] === String(o.id));
+    if (!r) return { ok: false, text: 'העדכון לא נמצא.' };
+    if (o.act === 'done') sh.getRange(r.row, 8, 1, 2).setValues([['טופל', now]]);
+    if (o.act === 'undo') sh.getRange(r.row, 8, 1, 2).setValues([['חדש', '']]);
+    if (o.act === 'note') sh.getRange(r.row, 10).setValue(String(o.note || '').slice(0, 300));
+  }
+}
+function kta_updList_() {
+  try {
+    const sh = kta_tab_(KTA_UPD_TAB, KTA_UPD_COLS);
+    return kta_rows_(sh, 10).reverse().slice(0, 80).map(r => ({ id: r[0], at: r[1], area: r[2], title: r[3], text: r[4], link: r[5], by: r[6], status: r[7] || 'חדש', doneAt: r[8], note: r[9] }));
+  } catch (e) { return []; }
+}
+
 function kta_shop_(o) {
   const sh = kta_tab_(KTA_SHOP_TAB, KTA_SHOP_COLS), now = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
   if (o.action === 'agentShopAdd') {
@@ -962,6 +994,7 @@ function kta_board_(o) {
     kta_logRow_('לוח סלטים', String(o.by || ''), o.thrown ? 'נזרק' : 'עדכון', r.name, o.thrown ? 'נזרק ' + r.left : 'נשאר ' + left);
   }
   if (/^agentShop/.test(o.action)) { const e = kta_shop_(o); if (e) return e; }
+  if (/^agentUpd/.test(o.action)) { const e = kta_upd_(o); if (e) return e; }
   if (o.action === 'agentItemDecide') {
     if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מאשר פריטים חדשים.' };
     const { sh: cs, rows: cr } = kta_catalog_(), it = cr.find(x => x.row === Number(o.row));
@@ -974,7 +1007,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(),
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), upd: kta_updList_(),
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
