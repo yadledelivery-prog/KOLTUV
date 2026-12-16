@@ -49,6 +49,7 @@ const KTA_CFG = {
    שעות: חורף/קיץ מתחלפות אוטומטית לפי שעון קיץ בישראל. */
 const KTA_SETTINGS = [
   ['קוד צוות', '', 'STAFF_KEY', 'קוד לעובדים – לדף "לוח סלטים" (צפייה והוספת אצוות). שונה מקוד המנהל'],
+  ['קוד מזכירות (אינסטינקט)', '', 'SEC_KEY', 'קוד אישי לאינסטינקט: רק היא ומנהל רואים את לשונית "עדכונים" בלוח הצוות (עובדים עם קוד צוות לא רואים)'],
   ['קוד מנהל', '', 'ADMIN_KEY', 'סודי! לאישור הזמנות, מדפסת המטבח ופקודות לסוכן (מספרים, 6+ ספרות)'],
   ['שעות פעילות – חורף', '', 'HOURS_W', 'לדוגמה: א׳–ה׳ 8:00–20:00 · שישי 7:00 עד שעתיים לפני כניסת שבת'],
   ['שעות פעילות – קיץ', '', 'HOURS_S', 'מתחלף אוטומטית עם שעון קיץ'],
@@ -103,6 +104,7 @@ function kta_loadSettings_() {
   KTA_CFG.EMAIL_ON = !/^(לא|no|false|0)$/i.test(map.EMAIL_ON || 'כן');
   KTA_CFG.ADMIN_KEY = map.ADMIN_KEY || '';
   KTA_CFG.STAFF_KEY = map.STAFF_KEY || '';
+  KTA_CFG.SEC_KEY = map.SEC_KEY || '';
   KTA_CFG.GEMINI_KEY = map.GEMINI_KEY || '';
   KTA_CFG.AI_MODEL_SET = map.AI_MODEL_SET || 'אוטומטי';
   KTA_CFG.PROD_URL = map.PROD_URL || '';
@@ -228,9 +230,10 @@ function kta_handle(e) {
     if (/^agent(Board|Shop|ItemDecide|Upd)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
-      const staff = String(KTA_CFG.STAFF_KEY || '').trim(), k = String(o.key || '').trim();
-      if (!k || !((staff && k === staff) || kta_isOwnerKey_(k))) { c.put('kta_badstaff', String(bad + 1), 900); return kta_json_({ ok: false, auth: false, text: staff ? 'קוד צוות שגוי.' : 'לא הוגדר "קוד צוות" בלשונית הגדרות.' }); }
-      KTA_WHO = kta_isOwnerKey_(k) ? 'מנהל' : 'צוות';
+      const staff = String(KTA_CFG.STAFF_KEY || '').trim(), sec = String(KTA_CFG.SEC_KEY || '').trim(), k = String(o.key || '').trim();
+      if (!k || !((staff && k === staff) || (sec && k === sec) || kta_isOwnerKey_(k))) { c.put('kta_badstaff', String(bad + 1), 900); return kta_json_({ ok: false, auth: false, text: staff ? 'קוד צוות שגוי.' : 'לא הוגדר "קוד צוות" בלשונית הגדרות.' }); }
+      KTA_WHO = kta_isOwnerKey_(k) ? 'מנהל' : (sec && k === sec) ? 'מזכירות' : 'צוות';
+      if (/^agentUpd/.test(o.action) && KTA_WHO === 'צוות') return kta_json_({ ok: false, text: 'אין הרשאה לעדכונים.' });
       return kta_json_(kta_board_(o));
     }
     if (o.action === 'agentCmd') {
@@ -779,6 +782,7 @@ function kta_upd_(o) {
 }
 function kta_updList_() {
   try {
+    const c = CacheService.getScriptCache(); if (!c.get('kta_secrow')) { try { kta_ensureSettingsTab_(); } catch (e) { } c.put('kta_secrow', '1', 21600); }
     const sh = kta_tab_(KTA_UPD_TAB, KTA_UPD_COLS);
     return kta_rows_(sh, 10).reverse().slice(0, 80).map(r => ({ id: r[0], at: r[1], area: r[2], title: r[3], text: r[4], link: r[5], by: r[6], status: r[7] || 'חדש', doneAt: r[8], note: r[9] }));
   } catch (e) { return []; }
@@ -1007,7 +1011,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), upd: kta_updList_(),
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
