@@ -218,7 +218,7 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide)$/.test(o.action || '')) return null;
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet)$/.test(o.action || '')) return null;
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
