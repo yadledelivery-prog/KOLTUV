@@ -97,7 +97,7 @@ h2 small{font-family:Assistant,Arial;font-size:.85rem;color:var(--soft);font-wei
     <div class="big">התפריט פעיל בימי חמישי</div>
     <p id="closedTxt">ההזמנות נפתחות ביום חמישי בבוקר, ומשלוחים ואיסוף בין 18:00 ל-01:00.</p>
     <a class="btn" style="display:inline-block;text-decoration:none;margin-top:8px" href="../shabbat/">🍲 להזמנת אוכל לשבת</a>
-    <a class="btn wa" href="https://wa.me/972525716969?text=%D7%A9%D7%9C%D7%95%D7%9D" target="_blank" rel="noopener">💬 וואטסאפ 052-5716969</a>
+    <a class="btn wa" href="https://wa.me/972525716969" target="_blank" rel="noopener">💬 וואטסאפ לשאלות ובירורים בלבד</a>
   </section>
 
   <form id="f" autocomplete="on" onsubmit="return false">
@@ -161,13 +161,14 @@ h2 small{font-family:Assistant,Arial;font-size:.85rem;color:var(--soft);font-wei
       <pre id="sumTxt"></pre>
       <p class="note" style="text-align:right">ההזמנה נכנסת בתוקף לאחר אישור טלפוני ותשלום.</p>
       <button type="button" class="btn" id="sendBtn" style="width:100%">שליחת ההזמנה</button>
-      <a class="btn wa" id="waFallback" target="_blank" rel="noopener" hidden>שליחה בוואטסאפ</a>
+      <p class="note" id="sendState" role="status" aria-live="polite" hidden></p>
+      <a class="btn wa" id="waInquiry" href="https://wa.me/972525716969" target="_blank" rel="noopener">וואטסאפ לשאלות ובירורים בלבד</a>
       <button type="button" class="btn alt" id="backBtn" style="width:100%;margin-top:8px">← חזרה לעריכה</button>
     </section>
 
     <section class="card done" id="doneView" hidden>
       <div class="ok">✅</div>
-      <h2 style="justify-content:center">ההזמנה התקבלה!</h2>
+      <h2 style="justify-content:center">הבקשה נקלטה באתר וממתינה לאישור המעדנייה</h2>
       <p>מספר הזמנה: <b id="doneId"></b><br>נחזור אליכם בטלפון לאישור ותשלום.</p>
     </section>
 
@@ -308,7 +309,7 @@ function load(){try{const v=JSON.parse(localStorage.getItem('kolTovThu1')||'null
   ['drink','addr','name','phone','notes'].forEach(k=>{if(v[k])$(k).value=v[k]})}catch(e){}}
 
 /* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
-const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script לשליחת הזמנות באתר בלבד
 function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
@@ -459,16 +460,18 @@ function showSummary(){const e=validate();$('err').hidden=!e;$('err').textConten
   orderNum=orderNum||('T'+Date.now().toString().slice(-6));
   const st=orderState(),d=describe(st,true),payload=b64e({n:orderNum,t:st});
   $('sumTxt').textContent=d.text;$('sumView').hidden=false;$('bar').hidden=true;
-  const wa=d.text+bonLinkText(BON_BASE,{n:orderNum,t:st});
-  $('waFallback').href='https://wa.me/972525716969?text='+encodeURIComponent(wa);
-  $('sendBtn').disabled=false;$('sendBtn').textContent='שליחת ההזמנה';$('waFallback').hidden=!!ORDER_API;
+  $('sendBtn').disabled=false;$('sendBtn').textContent='שליחת ההזמנה באתר';
+  $('sendState').hidden=!!ORDER_API;$('sendState').textContent='לא ניתן לשלוח הזמנה באתר כרגע. וואטסאפ מיועד לשאלות ובירורים בלבד.';
   $('sendBtn').hidden=!ORDER_API;
   $('sendBtn').onclick=()=>{const b=$('sendBtn');b.disabled=true;b.textContent='שולח…';
     const k=describe(st,false),when=k.meta.find(m=>m[0]==='מועד')[1];
     apiCall({action:'new',type:'thursday',id:orderNum,payload,code:bonCode(payload),name:st.name,phone:st.phone,when,claimed:d.total,text:describe(st,true).text,kind:'ליל שישי'})
-     .then(r=>{if(!r||!r.ok)throw r;$('sumView').hidden=true;$('doneView').hidden=false;$('doneId').textContent=r.id;orderNum='';
+     .then(r=>{if(!r||r.ok!==true||typeof r.id!=='string'||!r.id.trim())throw r;$('sumView').hidden=true;$('doneView').hidden=false;$('doneId').textContent=r.id;orderNum='';
         S.q={};S.deal=0;S.kug={y:0,a:0,p:0};S.sal={};$('notes').value='';save();$('doneView').scrollIntoView({behavior:'smooth'})})
-     .catch(r=>{b.disabled=false;b.textContent=r&&r.error==='closed'?'התפריט סגור כרגע':'לא הצלחנו לשלוח — אפשר בוואטסאפ';$('waFallback').hidden=false})};
+     .catch(r=>{const status=$('sendState');status.hidden=false;
+       if(r&&r.ok===false){b.disabled=false;b.textContent='שליחת ההזמנה באתר';status.textContent=r.error==='closed'?'התפריט סגור כרגע. לא נקלטה הזמנה.':'הבקשה לא נקלטה באתר. אפשר לנסות שוב באתר.';}
+       else {b.textContent='אין אישור קליטה';status.textContent='עדיין אין אישור שהבקשה נקלטה. פנו למעדנייה לבדיקה לפני שליחה חוזרת.';}
+     })};
   $('sumView').scrollIntoView({behavior:'smooth'})}
 
 /* ===== אירועים ===== */
@@ -553,7 +556,7 @@ const T={he:{btn:"שאלה? צ'אט",title:'העוזר של כָּל טוּב',s
 const $=id=>document.getElementById(id),log=$('ktaLog'),inp=$('ktaIn');
 let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
-const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
+const waL=()=>({t:lang()==='en'?'💬 WhatsApp for questions only':'💬 וואטסאפ לשאלות ובירורים בלבד',u:'https://wa.me/'+WA});
 const orderLinks=()=>{const he=lang()==='he',open=thuNow();const th={t:he?(open?'🌙 תפריט ליל שישי – פתוח עכשיו':'🌙 תפריט ליל שישי (חמישי 18:00–01:00)'):(open?'🌙 Thursday night menu – open now':'🌙 Thursday night menu (Thu 18:00–01:00)'),u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'||open?[th,...L]:[...L,th]};
 const FILES='https://yadledelivery-prog.github.io/KOLTUV/menus/';
 const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':'Shabbat menu',events:he?'תפריט אירועים':'Events menu',thursday:he?'תפריט ליל שישי':'Thursday night menu'};
@@ -574,7 +577,7 @@ function say(text){if(!TTS)return;TTS.cancel();
 const HIST=[];
 function msg(text,who,links){if(text&&!owner())HIST.push({r:(who||'b')==='u'?'u':'b',t:String(text).slice(0,800)}),HIST.splice(0,Math.max(0,HIST.length-12));const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   if((who||'b')==='b'&&TTS&&text&&text.length>2){const s=document.createElement('button');s.type='button';s.className='ktaSay';s.textContent='🔊';s.title='הקראה';s.onclick=()=>say(text);d.prepend(s);if(ttsAuto&&owner())setTimeout(()=>say(text),50)}
-  (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
+  (links||[]).forEach(l=>{try{const h=new URL(l.u,location.href).hostname;if(h==='wa.me'||h==='whatsapp.com'||h.endsWith('.whatsapp.com'))l=waL()}catch(_){}const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}

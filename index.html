@@ -251,9 +251,9 @@ body.nl-badge .nav,body.nl-badge .bar{padding-bottom:calc(76px + env(safe-area-i
 </section>
 
 <section class="step done" data-name="נשלח" hidden>
-  <b id="doneT">תודה! ההזמנה נפתחה בווצאפ</b>
-  <p id="doneP">שלחו את ההודעה שנפתחה. נחזור אליכם לאישור ולתיאום המקדמה.</p>
-  <div id="resendW"><button type="button" class="wa" id="resend">פתיחה מחדש בווצאפ</button></div>
+  <b id="doneT">עדיין אין אישור קליטה</b>
+  <p id="doneP" role="status" aria-live="polite">וואטסאפ מיועד לשאלות ובירורים בלבד.</p>
+  <div id="resendW"><a href="https://wa.me/972525716969" target="_blank" rel="noopener">וואטסאפ לשאלות ובירורים בלבד</a></div>
   <div><button type="button" id="restart">הזמנה חדשה</button></div>
 </section>
 
@@ -428,20 +428,24 @@ function waText(s,id){
 // ---- nav ----
 function show(i){cur=i;maxSeen=Math.max(maxSeen,Math.min(i,LAST));steps.forEach((el,j)=>el.hidden=j!==i);
   $("back").style.visibility=i===0||i>LAST?"hidden":"visible";$("next").hidden=i>LAST;
-  $("next").textContent=i===LAST?"שליחה בווצאפ":"המשך";$("next").className=i===LAST?"wa":"go";
+  $("next").textContent=i===LAST?"שליחת בקשת ההזמנה באתר":"המשך";$("next").className=i===LAST?"wa":"go";
   if(i===LAST&&!$("guests").value&&pkg())$("guests").value=pkg().price?CFG.fullFrom:pkg().min;
   document.querySelectorAll(".err").forEach(e=>e.textContent="");render();window.scrollTo({top:0});store.set("step",String(Math.min(i,LAST)));store.set("max",String(maxSeen))}
-let lastMsg="";
-const openWA=()=>{location.href="https://api.whatsapp.com/send?phone="+CFG.waPhone+"&text="+encodeURIComponent(lastMsg)};
-function tryNext(){const s=state(),e=validate(cur,s);if(e){const el=$("err"+cur);el.textContent=e;el.scrollIntoView({block:"center",behavior:"smooth"});return}
-  if(cur===LAST){const oid="W"+Date.now().toString().slice(-6);lastMsg=waText(s,oid)+bonLinkText(BON_BASE,{n:oid,f:formPayload()});
-    if(ORDER_API){const nb=$("next");if(nb.disabled)return;nb.disabled=true;nb.textContent="שולח…";const payload=b64e({n:oid,f:formPayload()});
-      apiCall({action:"new",type:"event",id:oid,payload,code:bonCode(payload),name:s.name,phone:s.phone,kind:"אירוע – "+s.p.name,
-        when:`${fmtDate(s.date)} ${s.time} · ${s.deliv} ${s.supTime}`,claimed:s.est,text:waText(s,oid).replace(/\*/g,"")})
-      .then(r=>{if(!r||!r.ok)throw 0;nb.disabled=false;show(LAST+1);$("doneT").textContent="תודה! ההזמנה נשלחה · מספר "+r.id;$("doneP").textContent="נחזור אליכם לאישור ולתיאום המקדמה.";$("resendW").hidden=true})
-      .catch(()=>{nb.disabled=false;show(LAST+1);setTimeout(openWA,150)});return}show(LAST+1);setTimeout(openWA,150);return}show(cur+1)}
-$("next").onclick=tryNext;$("back").onclick=()=>{if(cur>0)show(cur-1)};
-$("resend").onclick=openWA;$("restart").onclick=()=>{["draft","step","max"].forEach(store.del);location.reload()};
+function showIntakeResult(title,detail,mayRestart){show(LAST+1);$("doneT").textContent=title;$("doneP").textContent=detail;$("restart").hidden=!mayRestart;}
+function tryNext(){const s=state(),e=validate(cur,s);if(e){const el=$("err"+cur);el.textContent=e;el.scrollIntoView({behavior:"smooth",block:"center"});return}
+  if(cur!==LAST){show(cur+1);return;}
+  if(!ORDER_API){showIntakeResult("ההזמנה לא נשלחה","לא ניתן לשלוח באתר כרגע. וואטסאפ מיועד לשאלות ובירורים בלבד.",true);return;}
+  const nb=$("next");if(nb.disabled)return;nb.disabled=true;nb.textContent="שולח…";
+  const oid="W"+Date.now().toString().slice(-6),payload=b64e({n:oid,f:formPayload()});
+  apiCall({action:"new",type:"event",id:oid,payload,code:bonCode(payload),name:s.name,phone:s.phone,kind:"אירוע – "+s.p.name,
+      when:`${fmtDate(s.date)} ${s.time} · ${s.deliv} ${s.supTime}`,claimed:s.est,text:waText(s,oid).replace(/\*/g,"")})
+    .then(r=>{if(!r||r.ok!==true||typeof r.id!=="string"||!r.id.trim())throw r;nb.disabled=false;
+      showIntakeResult("הבקשה נקלטה באתר · מספר "+r.id,"ממתינה לאישור המעדנייה ולתיאום המקדמה.",true);})
+    .catch(r=>{nb.disabled=false;if(r&&r.ok===false){nb.textContent="שליחת בקשת ההזמנה באתר";$("err"+cur).textContent="הבקשה לא נקלטה באתר. אפשר לנסות שוב באתר.";return;}
+      showIntakeResult("עדיין אין אישור קליטה","פנו למעדנייה לבדיקה לפני שליחה חוזרת. וואטסאפ מיועד לשאלות ובירורים בלבד.",false);});
+}
+$("next").onclick=tryNext;
+$("restart").onclick=()=>{["draft","step","max"].forEach(store.del);location.reload()};
 function even(){const s=state();for(const c in s.bySel){const arr=s.bySel[c];if(arr.length<2)continue;let rem=s.g;arr.forEach((m,j)=>{const q=j===arr.length-1?rem:Math.round(s.g/arr.length);rem-=q;splitQ[m.k]=q})}
   $("splitRows").innerHTML="";render();save()}
 $("evenSplit").onclick=even;
@@ -462,7 +466,7 @@ const num2=v=>Math.max(0,parseInt(v,10)||0);
 $("f").addEventListener("change",e=>{if(e.target.name==="pkg"){buildMains();splitQ={};splitTouched=false}render();save()});
 
 /* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
-const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script לשליחת הזמנות באתר בלבד
 function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
@@ -693,7 +697,7 @@ const T={he:{btn:"שאלה? צ'אט",title:'העוזר של כָּל טוּב',s
 const $=id=>document.getElementById(id),log=$('ktaLog'),inp=$('ktaIn');
 let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
-const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
+const waL=()=>({t:lang()==='en'?'💬 WhatsApp for questions only':'💬 וואטסאפ לשאלות ובירורים בלבד',u:'https://wa.me/'+WA});
 const orderLinks=()=>{const he=lang()==='he',open=thuNow();const th={t:he?(open?'🌙 תפריט ליל שישי – פתוח עכשיו':'🌙 תפריט ליל שישי (חמישי 18:00–01:00)'):(open?'🌙 Thursday night menu – open now':'🌙 Thursday night menu (Thu 18:00–01:00)'),u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'||open?[th,...L]:[...L,th]};
 const FILES='https://yadledelivery-prog.github.io/KOLTUV/menus/';
 const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':'Shabbat menu',events:he?'תפריט אירועים':'Events menu',thursday:he?'תפריט ליל שישי':'Thursday night menu'};
@@ -714,7 +718,7 @@ function say(text){if(!TTS)return;TTS.cancel();
 const HIST=[];
 function msg(text,who,links){if(text&&!owner())HIST.push({r:(who||'b')==='u'?'u':'b',t:String(text).slice(0,800)}),HIST.splice(0,Math.max(0,HIST.length-12));const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   if((who||'b')==='b'&&TTS&&text&&text.length>2){const s=document.createElement('button');s.type='button';s.className='ktaSay';s.textContent='🔊';s.title='הקראה';s.onclick=()=>say(text);d.prepend(s);if(ttsAuto&&owner())setTimeout(()=>say(text),50)}
-  (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
+  (links||[]).forEach(l=>{try{const h=new URL(l.u,location.href).hostname;if(h==='wa.me'||h==='whatsapp.com'||h.endsWith('.whatsapp.com'))l=waL()}catch(_){}const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}

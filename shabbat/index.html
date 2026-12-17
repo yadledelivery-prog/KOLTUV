@@ -673,7 +673,6 @@ const UI_T = {
   'שליחת ההזמנה': {en:'Send order', ru:'Отправить заказ', es:'Enviar pedido', fr:'Envoyer la commande'},
   'שולח…': {en:'Sending…', ru:'Отправка…', es:'Enviando…', fr:'Envoi…'},
   'ההזמנה נשלחה': {en:'Order sent', ru:'Заказ отправлен', es:'Pedido enviado', fr:'Commande envoyée'},
-  'לא הצלחנו לשלוח — אפשר לשלוח בווצאפ': {en:'Could not send — you can send via WhatsApp', ru:'Не удалось отправить — отправьте через WhatsApp', es:'No se pudo enviar — puede enviarlo por WhatsApp', fr:"Échec de l'envoi — envoyez par WhatsApp"},
   'מבצע': {en:'Sale', ru:'Акция', es:'Oferta', fr:'Promo'},
   'כלי 500 מ"ל — אפשר להזמין כמה כלים': {en:'500 ml container — order as many as you like', ru:'Контейнер 500 мл — можно заказать несколько', es:'Envase de 500 ml — puede pedir varios', fr:'Barquette de 500 ml — commandez-en plusieurs'},
   'תפריט ליל שישי': {en:'Thursday night menu', ru:'Меню на вечер четверга', es:'Menú del jueves por la noche', fr:'Menu du jeudi soir'},
@@ -741,7 +740,6 @@ const UI_T = {
   'בדקו שהכל נכון, ואז שלחו אלינו את ההזמנה.': {en:'Please check everything is correct, then send us your order.', ru:'Проверьте, всё ли верно, а затем отправьте нам заказ.', es:'Verifique que todo esté correcto y luego envíenos el pedido.', fr:'Vérifiez que tout est correct, puis envoyez-nous votre commande.'},
   'שימו לב: ההזמנה תישלח למעדנייה בעברית.': {en:'Note: the order will be sent to the deli in Hebrew.', ru:'Обратите внимание: заказ будет отправлен в гастроном на иврите.', es:'Nota: el pedido se enviará a la tienda en hebreo.', fr:"Remarque : la commande sera envoyée à l'épicerie en hébreu."},
   'שימו לב: ההזמנה תיכנס לתוקף רק לאחר אישור טלפוני והסדרת תשלום מולנו.': {en:"Please note: your order is only confirmed once we've called to confirm it and arranged payment.", ru:'Обратите внимание: заказ вступает в силу только после нашего телефонного подтверждения и согласования оплаты.', es:'Tenga en cuenta: el pedido solo se confirma después de que le llamemos para confirmarlo y acordar el pago.', fr:"Remarque : votre commande n'est confirmée qu'après notre appel de confirmation et l'organisation du paiement."},
-  'שליחת ההזמנה בוואטסאפ': {en:'Send order via WhatsApp', ru:'Отправить заказ в WhatsApp', es:'Enviar pedido por WhatsApp', fr:'Envoyer la commande via WhatsApp'},
   'העתקת ההזמנה להדפסה': {en:'Copy order for printing', ru:'Скопировать заказ для печати', es:'Copiar pedido para imprimir', fr:'Copier la commande pour impression'},
   'הדפסה ישירה': {en:'Print directly', ru:'Печать напрямую', es:'Imprimir directamente', fr:'Imprimer directement'},
   'הזמנה חדשה': {en:'New order', ru:'Новый заказ', es:'Nuevo pedido', fr:'Nouvelle commande'},
@@ -1141,7 +1139,7 @@ document.addEventListener('click',e=>{
 /* ===== חגיגה בשליחה ===== */
 function celebrate(srvId){
   const c=document.getElementById('celebrate'); if(!c) return;
-  const TT={he:['שבת שלום','ההזמנה נפתחה בווצאפ — שלחו אותה ונחזור אליכם לאישור'],en:['Shabbat Shalom','Your order opened in WhatsApp — send it and we will confirm'],ru:['Шаббат шалом','Заказ открыт в WhatsApp — отправьте его, и мы подтвердим'],es:['Shabat Shalom','Su pedido se abrió en WhatsApp — envíelo y lo confirmaremos'],fr:['Chabbat Chalom','Votre commande est ouverte dans WhatsApp — envoyez-la et nous confirmerons']};
+  const TT={he:['שבת שלום','אין אישור קליטה להזמנה'],en:['Shabbat Shalom','Your order opened in WhatsApp — send it and we will confirm'],ru:['Шаббат шалом','Заказ открыт в WhatsApp — отправьте его, и мы подтвердим'],es:['Shabat Shalom','Su pedido se abrió en WhatsApp — envíelo y lo confirmaremos'],fr:['Chabbat Chalom','Votre commande est ouverte dans WhatsApp — envoyez-la et nous confirmerons']};
   const TS={he:['שבת שלום','ההזמנה נשלחה! נחזור אליכם לאישור ותשלום'],en:['Shabbat Shalom','Order sent! We will contact you to confirm and arrange payment'],ru:['Шаббат шалом','Заказ отправлен! Мы свяжемся с вами для подтверждения и оплаты'],es:['Shabat Shalom','¡Pedido enviado! Le contactaremos para confirmar y coordinar el pago'],fr:['Chabbat Chalom','Commande envoyée ! Nous vous contacterons pour confirmer et régler']};
   let tt=(srvId?TS:TT)[state.lang]||(srvId?TS:TT).he; if(srvId) tt=[tt[0],tt[1]+' · #'+srvId]; document.getElementById('celebTitle').textContent=tt[0]; document.getElementById('celebSub').textContent=tt[1];
   c.hidden=false;
@@ -2243,7 +2241,7 @@ function renderALCSummary(){
 
   window.__receiptText = receiptTextHebrew;
   window.__receiptTextLocal = receiptTextLocal;
-  const waLink = `https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent(receiptTextHebrew)}`;
+  const waLink = `https://wa.me/${SHOP_WHATSAPP}`;
   logSubmission('צפייה בסיכום', total, receiptTextHebrew);
 
   return `
@@ -2259,8 +2257,8 @@ function renderALCSummary(){
     </div>
     <div class="summary-actions">
       ${ORDER_API?`<button class="btn-whatsapp" id="srvSend" style="width:100%;border:0;font-size:17px;cursor:pointer" onclick="sendOrderServer()">${tui('שליחת ההזמנה')}</button>`:''}
-      <div class="callout" id="orderIntakeStatus" role="status" aria-live="polite" ${ORDER_API?'hidden':''}>${orderIntakeCopy('draft')}</div>
-      <a class="btn-whatsapp" id="waFallback" ${ORDER_API?'style="display:none"':''} href="${waLink}" target="_blank" rel="noopener" onclick="showOrderIntakeStatus('draft')">${orderIntakeCopy('open')}</a>
+      <div class="callout" id="orderIntakeStatus" role="status" aria-live="polite" ${ORDER_API?'hidden':''}>${orderIntakeCopy('unavailable')}</div>
+      <a class="btn-whatsapp" id="waInquiry" href="${waLink}" target="_blank" rel="noopener">${orderIntakeCopy('open')}</a>
       <button class="btn btn-copy" onclick="copyReceipt()">${tui('העתקת ההזמנה להדפסה')}</button>
       <button class="btn btn-secondary" onclick="window.print()">${tui('הדפסה ישירה')}</button>
       <div class="copied-msg" id="copiedMsg"></div>
@@ -2307,7 +2305,7 @@ function renderSummary(){
 
   window.__receiptText = receiptTextHebrew;
   window.__receiptTextLocal = receiptTextLocal;
-  const waLink = `https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent(receiptTextHebrew)}`;
+  const waLink = `https://wa.me/${SHOP_WHATSAPP}`;
   logSubmission('צפייה בסיכום', total, receiptTextHebrew);
 
   return `
@@ -2323,8 +2321,8 @@ function renderSummary(){
     </div>
     <div class="summary-actions">
       ${ORDER_API?`<button class="btn-whatsapp" id="srvSend" style="width:100%;border:0;font-size:17px;cursor:pointer" onclick="sendOrderServer()">${tui('שליחת ההזמנה')}</button>`:''}
-      <div class="callout" id="orderIntakeStatus" role="status" aria-live="polite" ${ORDER_API?'hidden':''}>${orderIntakeCopy('draft')}</div>
-      <a class="btn-whatsapp" id="waFallback" ${ORDER_API?'style="display:none"':''} href="${waLink}" target="_blank" rel="noopener" onclick="showOrderIntakeStatus('draft')">${orderIntakeCopy('open')}</a>
+      <div class="callout" id="orderIntakeStatus" role="status" aria-live="polite" ${ORDER_API?'hidden':''}>${orderIntakeCopy('unavailable')}</div>
+      <a class="btn-whatsapp" id="waInquiry" href="${waLink}" target="_blank" rel="noopener">${orderIntakeCopy('open')}</a>
       <button class="btn btn-copy" onclick="copyReceipt()">${tui('העתקת ההזמנה להדפסה')}</button>
       <button class="btn btn-secondary" onclick="window.print()">${tui('הדפסה ישירה')}</button>
       <div class="copied-msg" id="copiedMsg"></div>
@@ -2405,7 +2403,7 @@ function thuOpenNow(){const C=THU_CONF,m=String(C.mode||'');if(/^(פתוח|open)
     return (wd===+C.day&&min>=from)||(until<from&&wd===(+C.day+1)%7&&min<until)}catch(e){return false}}
 function thuLabel(){return thuOpenNow()?'🌙 '+tui('תפריט ליל שישי – פתוח עכשיו!'):'🌙 '+tui("ליל שישי · צ'ולנט וקוגלים · חמישי")+' '+THU_CONF.orderFrom+'–'+THU_CONF.until}
 /* ===== אימות הזמנה + בון למטבח + שליחה לשרת (Apps Script) ===== */
-const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script. ריק = שליחה בווצאפ כמו קודם
+const ORDER_API = 'https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec'; // כתובת ה-Web App של Apps Script לשליחת הזמנות באתר בלבד
 function apiCall(o){return fetch(ORDER_API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}
 function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const s=atob(x);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
@@ -2556,17 +2554,16 @@ function hebrewOrder(orderNum){
   state.lang=saved;return {text,total};}
 // Opening WhatsApp does not submit an order. Only the server can confirm that it was recorded.
 const ORDER_INTAKE_COPY={
- he:{open:'פתיחת טיוטה בוואטסאפ',draft:'ההזמנה עדיין לא נשלחה. פתחו את הטיוטה, לחצו שליחה בוואטסאפ והמתינו לאישור מהמעדנייה.',saved:'הבקשה נקלטה באתר וממתינה לאישור המעדנייה. זו עדיין לא הזמנה מאושרת.',rejected:'הבקשה לא נקלטה באתר. אפשר לנסות שוב או לשלוח בוואטסאפ ולהמתין לאישור.',unknown:'עדיין אין אישור שהבקשה נקלטה. פנו למעדנייה לבדיקה לפני שליחה חוזרת כדי למנוע כפילות.'},
- en:{open:'Open a WhatsApp draft',draft:'Your order has not been sent. Open the draft, tap Send in WhatsApp, and wait for the deli to confirm.',saved:'Your request was recorded on the website and is awaiting the deli’s confirmation. Your order is not confirmed yet.',rejected:'The website did not record your request. You can try again or send it in WhatsApp and await confirmation.',unknown:'We cannot confirm whether the website recorded your request. Check with the deli before sending it again to avoid a duplicate.'},
- ru:{open:'Открыть черновик в WhatsApp',draft:'Заказ ещё не отправлен. Откройте черновик, отправьте сообщение в WhatsApp и дождитесь подтверждения.',saved:'Заявка зарегистрирована на сайте и ожидает подтверждения. Заказ пока не подтверждён.',rejected:'Сайт не зарегистрировал заявку. Повторите попытку или отправьте сообщение в WhatsApp и дождитесь подтверждения.',unknown:'Пока неясно, зарегистрирована ли заявка. Чтобы избежать дубля, уточните это у магазина перед повторной отправкой.'},
- es:{open:'Abrir un borrador en WhatsApp',draft:'El pedido aún no se ha enviado. Abre el borrador, pulsa Enviar en WhatsApp y espera la confirmación.',saved:'La solicitud está registrada en el sitio y pendiente de confirmación del negocio. El pedido aún no está confirmado.',rejected:'El sitio no registró la solicitud. Puedes volver a intentarlo o enviarla por WhatsApp y esperar confirmación.',unknown:'No podemos confirmar si se registró la solicitud. Consulta con el negocio antes de reenviarla para evitar duplicados.'},
- fr:{open:'Ouvrir un brouillon dans WhatsApp',draft:'La commande n’a pas encore été envoyée. Ouvrez le brouillon, appuyez sur Envoyer dans WhatsApp et attendez la confirmation.',saved:'Votre demande est enregistrée sur le site et attend la confirmation du commerce. La commande n’est pas encore confirmée.',rejected:'Le site n’a pas enregistré votre demande. Réessayez ou envoyez-la dans WhatsApp et attendez la confirmation.',unknown:'Nous ne savons pas si la demande a été enregistrée. Vérifiez auprès du commerce avant de la renvoyer pour éviter un doublon.'}
+ he:{open:'שאלות ובירורים בוואטסאפ בלבד',unavailable:'לא ניתן לשלוח הזמנה באתר כרגע. וואטסאפ מיועד לשאלות ובירורים בלבד.',saved:'הבקשה נקלטה באתר וממתינה לאישור המעדנייה. זו עדיין לא הזמנה מאושרת.',rejected:'הבקשה לא נקלטה באתר. אפשר לנסות שוב באתר. וואטסאפ מיועד לשאלות ובירורים בלבד.',unknown:'עדיין אין אישור שהבקשה נקלטה. פנו למעדנייה לבדיקה לפני שליחה חוזרת כדי למנוע כפילות.'},
+ en:{open:'WhatsApp for questions only',unavailable:'Online ordering is unavailable right now. WhatsApp is for questions only.',saved:'Your request was recorded on the website and is awaiting the deli’s confirmation. Your order is not confirmed yet.',rejected:'The website did not record your request. You can try again on the website. WhatsApp is for questions only.',unknown:'We cannot confirm whether the website recorded your request. Check with the deli before sending it again to avoid a duplicate.'},
+ ru:{open:'WhatsApp только для вопросов',unavailable:'Заказ через сайт сейчас недоступен. WhatsApp только для вопросов.',saved:'Заявка зарегистрирована на сайте и ожидает подтверждения. Заказ пока не подтверждён.',rejected:'Сайт не зарегистрировал заявку. Повторите попытку на сайте. WhatsApp только для вопросов.',unknown:'Пока неясно, зарегистрирована ли заявка. Чтобы избежать дубля, уточните это у магазина перед повторной отправкой.'},
+ es:{open:'WhatsApp solo para consultas',unavailable:'No se pueden hacer pedidos en el sitio en este momento. WhatsApp es solo para consultas.',saved:'La solicitud está registrada en el sitio y pendiente de confirmación del negocio. El pedido aún no está confirmado.',rejected:'El sitio no registró la solicitud. Puedes volver a intentarlo en el sitio. WhatsApp es solo para consultas.',unknown:'No podemos confirmar si se registró la solicitud. Consulta con el negocio antes de reenviarla para evitar duplicados.'},
+ fr:{open:'WhatsApp pour les questions uniquement',unavailable:'La commande en ligne est indisponible pour le moment. WhatsApp est réservé aux questions.',saved:'Votre demande est enregistrée sur le site et attend la confirmation du commerce. La commande n’est pas encore confirmée.',rejected:'Le site n’a pas enregistré votre demande. Réessayez sur le site. WhatsApp est réservé aux questions.',unknown:'Nous ne savons pas si la demande a été enregistrée. Vérifiez auprès du commerce avant de la renvoyer pour éviter un doublon.'}
 };
 function orderIntakeCopy(key){return (ORDER_INTAKE_COPY[state.lang]||ORDER_INTAKE_COPY.he)[key]}
 function showOrderIntakeStatus(key,id){const el=document.getElementById('orderIntakeStatus');if(!el)return;
   el.textContent=(id?('#'+id+' · '):'')+orderIntakeCopy(key);el.hidden=false;}
 async function sendOrderServer(){const b=document.getElementById('srvSend');if(!b||b.disabled)return;b.disabled=true;b.textContent=tui('שולח…');
-  const w=document.getElementById('waFallback');if(w)w.style.display='none';
   const n=window.__orderNum,payload=b64e({n,s:bonState()}),total=calcTotal(),k=kitchenFromText(window.__plainHe||'');
   const when=(k.meta.find(m=>/איסוף|משלוח/.test(m[0]))||['',''])[1];
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
@@ -2578,12 +2575,12 @@ async function sendOrderServer(){const b=document.getElementById('srvSend');if(!
     r=await response.json();
   } catch (_) { r=null; } finally { clearTimeout(timer); }
   if(r&&r.ok===true&&typeof r.id==='string'&&r.id.trim()){
-    showOrderIntakeStatus('saved',r.id);b.hidden=true;
+    showOrderIntakeStatus('saved',r.id);b.hidden=true;b.style.display='none';
     logSubmission('נשלח למערכת',total,window.__receiptText);
   }else if(r&&r.ok===false){
-    showOrderIntakeStatus('rejected');b.disabled=false;b.textContent=tui('שליחת ההזמנה');if(w)w.style.display='block';
+    showOrderIntakeStatus('rejected');b.disabled=false;b.textContent=tui('שליחת ההזמנה');
   }else{
-    showOrderIntakeStatus('unknown');b.hidden=true;
+    showOrderIntakeStatus('unknown');b.hidden=true;b.style.display='none';
   }
 }
 function shabbatBonLink(orderNum){return bonLinkText(BON_BASE,{n:orderNum,s:bonState()})}
@@ -2683,7 +2680,7 @@ const T={he:{btn:"שאלה? צ'אט",title:'העוזר של כָּל טוּב',s
 const $=id=>document.getElementById(id),log=$('ktaLog'),inp=$('ktaIn');
 let mode=null,pend={},opened=false;
 const t=k=>T[lang()][k];
-const waL=m=>({t:t('wa'),u:'https://wa.me/'+WA+'?text='+encodeURIComponent(m||'שלום')});
+const waL=()=>({t:lang()==='en'?'💬 WhatsApp for questions only':'💬 וואטסאפ לשאלות ובירורים בלבד',u:'https://wa.me/'+WA});
 const orderLinks=()=>{const he=lang()==='he',open=thuNow();const th={t:he?(open?'🌙 תפריט ליל שישי – פתוח עכשיו':'🌙 תפריט ליל שישי (חמישי 18:00–01:00)'):(open?'🌙 Thursday night menu – open now':'🌙 Thursday night menu (Thu 18:00–01:00)'),u:L_TH};const L=PAGE==='event'?[{t:t('ev'),u:L_EV},{t:t('sh'),u:L_SH}]:[{t:t('sh'),u:L_SH},{t:t('ev'),u:L_EV}];return PAGE==='thursday'||open?[th,...L]:[...L,th]};
 const FILES='https://yadledelivery-prog.github.io/KOLTUV/menus/';
 const fileLinks=()=>{const he=lang()==='he',N={shabbat:he?'תפריט לשבת':'Shabbat menu',events:he?'תפריט אירועים':'Events menu',thursday:he?'תפריט ליל שישי':'Thursday night menu'};
@@ -2704,7 +2701,7 @@ function say(text){if(!TTS)return;TTS.cancel();
 const HIST=[];
 function msg(text,who,links){if(text&&!owner())HIST.push({r:(who||'b')==='u'?'u':'b',t:String(text).slice(0,800)}),HIST.splice(0,Math.max(0,HIST.length-12));const d=document.createElement('div');d.className='ktaM '+(who||'b');d.textContent=text||'';
   if((who||'b')==='b'&&TTS&&text&&text.length>2){const s=document.createElement('button');s.type='button';s.className='ktaSay';s.textContent='🔊';s.title='הקראה';s.onclick=()=>say(text);d.prepend(s);if(ttsAuto&&owner())setTimeout(()=>say(text),50)}
-  (links||[]).forEach(l=>{const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
+  (links||[]).forEach(l=>{try{const h=new URL(l.u,location.href).hostname;if(h==='wa.me'||h==='whatsapp.com'||h.endsWith('.whatsapp.com'))l=waL()}catch(_){}const a=document.createElement('a');a.className='ktaL';a.href=l.u;a.target=/wa\.me|waze|\/menus\//.test(l.u)?'_blank':'_self';if(/^cmd:/.test(l.u)){a.href='#';a.onclick=ev=>{ev.preventDefault();cmd(l.u.slice(4))}}a.rel='noopener';a.textContent=l.t;d.appendChild(a)});
   log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function typing(){const d=msg('','b');d.innerHTML='<span class="ktaDots">•••</span>';return d}
 function setMode(m){mode=m;const ph={email:'phEmail',oid:'phOid',phone:'phPhone'}[m];inp.placeholder=m==='key'?'קוד מנהל':owner()?'פקודה לסוכן… (למשל: שלח תפריט שבת ל-…)':ph?t(ph):t('ph');inp.type=m==='email'?'email':m==='phone'?'tel':m==='key'?'password':'text';inp.focus()}
