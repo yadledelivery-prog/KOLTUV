@@ -507,11 +507,14 @@ const ALC_CHOLENT = [
 
 const ALC_MAINS_FLAT = flatOptions(ALC_MAINS);
 const ALC_CHOLENT_FLAT = flatOptions(ALC_CHOLENT);
+// Keep previously generated Shabbat receipts at the price in effect when they were issued.
+const ALC_PIE_PRICE = [35, 30];
+const ALC_PIE_REV = 1;
 const ALC_THIRD = [
   {id:'fried_fish', name:'דגים מטוגנים (פילה)', price:20, unitType:'unit', unitLabel:'מנה', grams:180, hasVariant:true, variants:['סול','מושט']},
   {id:'gefilte', name:'גפילטע פיש (שימורים, 6 קציצות)', price:25, unitType:'unit', unitLabel:'קופסה'},
   {id:'babka', name:'בבקה מפוצצת שוקולד', price:49, oldPrice:59, unitType:'unit', unitLabel:'יחידה'},
-  {id:'veggie_pie', name:'פשטידת ירקות', price:35, unitType:'unit', unitLabel:'תבנית (כ-8 מנות)', hasVariant:true, variants:['קישואים','ברוקולי ופטריות']},
+  {id:'veggie_pie', name:'פשטידת ירקות', price:ALC_PIE_PRICE[ALC_PIE_REV], unitType:'unit', unitLabel:'תבנית (כ-8 מנות)', hasVariant:true, variants:['קישואים','ברוקולי ופטריות']},
 ];
 
 function gramsNote(g){ const T={he:`(כ-${g} גרם)`,en:`(approx. ${g}g)`,ru:`(≈${g} г)`,es:`(aprox. ${g} g)`,fr:`(env. ${g} g)`}; return T[state.lang]||T.he; }
@@ -2564,7 +2567,7 @@ function orderIntakeCopy(key){return (ORDER_INTAKE_COPY[state.lang]||ORDER_INTAK
 function showOrderIntakeStatus(key,id){const el=document.getElementById('orderIntakeStatus');if(!el)return;
   el.textContent=(id?('#'+id+' · '):'')+orderIntakeCopy(key);el.hidden=false;}
 async function sendOrderServer(){const b=document.getElementById('srvSend');if(!b||b.disabled)return;b.disabled=true;b.textContent=tui('שולח…');
-  const n=window.__orderNum,payload=b64e({n,s:bonState()}),total=calcTotal(),k=kitchenFromText(window.__plainHe||'');
+  const n=window.__orderNum,payload=b64e({n,s:bonState(),pieRev:ALC_PIE_REV}),total=calcTotal(),k=kitchenFromText(window.__plainHe||'');
   const when=(k.meta.find(m=>/איסוף|משלוח/.test(m[0]))||['',''])[1];
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
   let r;
@@ -2583,9 +2586,10 @@ async function sendOrderServer(){const b=document.getElementById('srvSend');if(!
     showOrderIntakeStatus('unknown');b.hidden=true;b.style.display='none';
   }
 }
-function shabbatBonLink(orderNum){return bonLinkText(BON_BASE,{n:orderNum,s:bonState()})}
+function shabbatBonLink(orderNum){return bonLinkText(BON_BASE,{n:orderNum,s:bonState(),pieRev:ALC_PIE_REV})}
 function startBon(){const P=bonPayload();if(!P)return false;if(P.error||!P.data||!P.data.s){showBonError();return true}
   Object.assign(state,P.data.s);state.lang='he';const id=P.data.n||'';
+  if(state.orderType==='alc') ALC_THIRD.find(item=>item.id==='veggie_pie').price=ALC_PIE_PRICE[P.data.pieRev===1?1:0];
   let r;try{r=hebrewOrder(id)}catch(e){showBonError();return true}
   const k=kitchenFromText(r.text);
   showBon({kind:state.orderType==='alc'?'שבת – בחירה חופשית':'שבת קומפלט',id,oid:P.oid||id,totalNum:r.total,code:bonCode(P.raw),total:'סה"כ לתשלום (מחושב): '+r.total+' ₪',priced:r.text,meta:k.meta,sections:k.sections,notes:k.notes});
