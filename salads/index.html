@@ -262,16 +262,16 @@ function renderShift(r){const sh=r.shift,v=$('shiftView'),bar=$('shiftBar');
   const mine=myShift(r),myId=LS.get('kta_shift');if(!mine&&myId&&(sh.recent||[]).some(x=>x.id===myId&&x.status!=='פתוחה'))LS.set('kta_shift',null);/* נסגרה ע"י מישהו אחר */
   const cur=closingId?sh.open.find(x=>x.id===closingId):mine;if(closingId&&!cur)closingId=null;
   $('cM').textContent=sh.open.length?'('+sh.open.length+')':'';
-  bar.classList.toggle('hidden',!mine||view==='M');if(mine)bar.innerHTML='🔔 '+esc(mine.by)+', המשמרת שלך פתוחה מ-'+esc(mine.start)+' · לפני שהולכים: צ\'קליסט סגירה ←';
+  bar.classList.toggle('hidden',!mine||view==='M');if(mine)bar.innerHTML='🔔 '+(mine.by&&mine.by!=='צוות'?esc(mine.by)+', ':'')+'המשמרת שלך פתוחה מ-'+esc(mine.start)+' · לפני שהולכים: צ\'קליסט סגירה ←';
   if(view!=='M')return;
   let h='';
   if(cur){const t=ticks(cur.id),n=sh.items.filter(x=>t.includes(x)).length;
     h+='<div class="prog">'+(cur===mine?'המשמרת שלך':'סגירת המשמרת של '+esc(cur.by))+' · התחילה '+esc(cur.start)+' · בוצע '+n+'/'+sh.items.length+'</div>'+
       sh.items.map(x=>'<div class="chk'+(t.includes(x)?' on':'')+'" data-it="'+esc(x)+'"><span class="ck">'+(t.includes(x)?'✓':'')+'</span><span class="t">'+esc(x)+'</span></div>').join('')+
       '<div class="closeBox"><label for="shIssue">תקלה / מה לא בוצע ולמה (חובה אם משהו לא סומן)</label><textarea id="shIssue" maxlength="500" placeholder="למשל: המקרר הקטן לא מקרר, נגמר נוזל כלים…">'+esc(LS.get('kta_issue_'+cur.id)||'')+'</textarea>'+
-      '<label for="shBy">מי סוגר/ת</label><input id="shBy" maxlength="30" value="'+esc(cur===mine?cur.by:by())+'"><div class="err" id="shErr"></div><button class="bigGo" id="shClose" style="background:var(--g)">🔒 סגירת משמרת</button>'+
+      '<div class="err" id="shErr"></div><button class="bigGo" id="shClose" style="background:var(--g)">🔒 סגירת משמרת</button>'+
       (cur!==mine?'<button class="go go2" id="shBack">חזרה</button>':'')+'</div>'}
-  else h+='<div class="startBox"><h3 style="margin:0 0 10px;color:var(--g)">מתחילים משמרת?</h3><label for="shName" style="text-align:right">השם שלך</label><input id="shName" maxlength="30" value="'+esc(by())+'"><div class="err" id="shErr"></div><button class="bigGo" id="shStart">🟢 התחלתי משמרת</button><div class="meta" style="margin-top:8px">בסוף המשמרת – צ\'קליסט סגירה כאן</div></div>';
+  else h+='<div class="startBox"><div class="err" id="shErr"></div><button class="bigGo" id="shStart" style="margin-top:0">🟢 התחלתי משמרת</button><div class="meta" style="margin-top:8px">בסוף המשמרת – צ\'קליסט סגירה כאן</div></div>';
   const others=sh.open.filter(x=>x!==cur&&x!==mine);
   if(others.length)h+='<div class="sec">משמרות פתוחות</div>'+others.map(x=>'<div class="oth"><span>'+esc(x.by)+' · מ-'+esc(x.start)+' ('+esc(x.date)+')</span><button data-closeother="'+esc(x.id)+'">סגירה במקומו</button></div>').join('');
   if(r.owner&&sh.recent&&sh.recent.length)h+='<div class="sec">משמרות אחרונות</div>'+sh.recent.map(x=>'<div class="shr'+(/תקלה/.test(x.status)?' bad':'')+'"><b>'+esc(x.status)+'</b> · '+esc(x.by)+' · '+esc(x.date)+' '+esc(x.start)+(x.end?'–'+esc(x.end):'')+(x.done?' · בוצע '+esc(x.done):'')+(x.miss?'<br>לא בוצע: '+esc(x.miss):'')+(x.issue?'<br>⚠️ '+esc(x.issue):'')+'</div>').join('');
@@ -283,10 +283,9 @@ $('shiftView').addEventListener('click',e=>{const c=e.target.closest('.chk');con
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.closeother){closingId=b.dataset.closeother;renderShift(last);return}
   if(b.id==='shBack'){closingId=null;renderShift(last);return}
-  if(b.id==='shStart'){const n=$('shName').value.trim();if(!n){$('shErr').textContent='כתבו את השם שלכם';return}LS.set('kta_by',n);b.disabled=true;
+  if(b.id==='shStart'){const n=by()||'צוות';b.disabled=true;
     api({action:'agentShiftStart',by:n}).then(r=>{b.disabled=false;if(!r.ok){$('shErr').textContent=r.text||'שגיאה';return}LS.set('kta_shift',r.shiftRes.shiftId);closingId=null;render(r);toast('✔ משמרת נעימה! הצ\'קליסט מחכה כאן')}).catch(()=>{b.disabled=false;$('shErr').textContent='אין חיבור לשרת – נסו שוב'});return}
-  if(b.id==='shClose'){const id=closingId||LS.get('kta_shift'),w=$('shBy').value.trim(),iss=$('shIssue').value.trim(),t=ticks(id);
-    if(!w){$('shErr').textContent='כתבו מי סוגר/ת';return}
+  if(b.id==='shClose'){const id=closingId||LS.get('kta_shift'),w=by()||(sh.open.find(x=>x.id===id)||{}).by||'צוות',iss=$('shIssue').value.trim(),t=ticks(id);
     const miss=sh.items.filter(x=>!t.includes(x));
     if(miss.length&&!iss){$('shErr').textContent='לא סומנו '+miss.length+' משימות – סמנו אותן או כתבו בשדה התקלה למה';document.querySelectorAll('.chk').forEach(el=>el.classList.toggle('miss',miss.includes(el.dataset.it)));return}
     b.disabled=true;api({action:'agentShiftClose',id,by:w,done:t,issue:iss}).then(r=>{b.disabled=false;if(!r.ok){$('shErr').textContent=r.text||'שגיאה';return}
