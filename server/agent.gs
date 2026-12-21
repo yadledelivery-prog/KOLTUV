@@ -218,7 +218,7 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet)$/.test(o.action || '')) return null;
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -227,7 +227,8 @@ function kta_handle(e) {
     const lang = o.lang === 'he' || !o.lang ? 'he' : 'en';
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
-    if (/^agent(Board|Shop|ItemDecide|Upd)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (o.action === 'agentLead') return kta_json_(kta_lead_(o));
+    if (/^agent(Board|Shop|ItemDecide|Upd|Shift)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), sec = String(KTA_CFG.SEC_KEY || '').trim(), k = String(o.key || '').trim();
@@ -299,6 +300,7 @@ function kta_statusWeb_(oid, phone) {
 /* ------------------------- Gmail ------------------------- */
 function kta_processInbox() {
   kta_loadSettings_();
+  kta_leadNotify_();   // לידים מהאתר שלא הזמינו תוך 20 דקות
   if (!KTA_CFG.EMAIL_ON) return;
   // מנעול נפרד (לא נוגע במנעול של שרת ההזמנות, כדי לא לעכב הזמנות)
   const mc = CacheService.getScriptCache();
@@ -999,6 +1001,8 @@ function kta_board_(o) {
   }
   if (/^agentShop/.test(o.action)) { const e = kta_shop_(o); if (e) return e; }
   if (/^agentUpd/.test(o.action)) { const e = kta_upd_(o); if (e) return e; }
+  let shiftRes = null;
+  if (/^agentShift/.test(o.action)) { shiftRes = kta_shift_(o) || {}; if (shiftRes.ok === false) return shiftRes; }
   if (o.action === 'agentItemDecide') {
     if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מאשר פריטים חדשים.' };
     const { sh: cs, rows: cr } = kta_catalog_(), it = cr.find(x => x.row === Number(o.row));
@@ -1011,7 +1015,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
@@ -1336,4 +1340,143 @@ function kta_testAgent() {
   kta_loadSettings_();
   ['שלחו לי תפריט למייל', 'אפשר קישור להזמנה לשבת?', 'זה כשר?', 'כמה עולה אזכרה ל-80 איש', 'מה הכתובת', 'מה הסטטוס של ההזמנה W123456 0521234567']
     .forEach(q => Logger.log(q + '\n→ ' + JSON.stringify(kta_askWeb_(q, 'he', ''))));
+}
+
+/* ======================= משמרות + צ'קליסט סגירה (לוח צוות) =======================
+   עובד לוחץ "🟢 התחלתי משמרת" → נפתחת משמרת בלשונית "משמרות" והצ'קליסט מוצג לו עד הסגירה.
+   סגירה: חובה שם; כל משימה מסומנת – או הסבר בשדה "תקלה / מה לא בוצע" (ואז דב מקבל מייל).
+   את המשימות עורכים בלשונית "צ'קליסט סגירה" (עמודה "פעיל": כן/לא). */
+const KTA_SHIFT_TAB = 'משמרות', KTA_SHIFT_COLS = ['מזהה', 'תאריך', 'עובד/ת', 'התחיל', 'נסגר', 'סטטוס', 'בוצע', 'לא בוצע', 'תקלה / הערה'];
+const KTA_CHK_TAB = "צ'קליסט סגירה", KTA_CHK_COLS = ['משימה', 'פעיל', 'הסבר'];
+const KTA_CHK_DEFAULT = ['ניקוי משטחי עבודה וכיור', 'שטיפת כלים וגסטרונומים', 'סלטים ומוצרים פתוחים במקרר, מכוסים ומסומנים', 'עדכון "כמה נשאר" בלוח הסלטים', 'כיבוי גז, תנורים ופלטות', 'פינוי אשפה', 'ניקוי רצפה', 'סגירת מקררים ובדיקת טמפרטורה', 'כיבוי אורות ונעילה'];
+function kta_chkItems_() {
+  const sh = kta_tab_(KTA_CHK_TAB, KTA_CHK_COLS);
+  if (sh.getLastRow() < 2) KTA_CHK_DEFAULT.forEach(t => sh.appendRow([t, 'כן', '']));
+  return kta_rows_(sh, 2).filter(r => String(r[0]).trim() && !/^לא/.test(String(r[1]).trim())).map(r => String(r[0]).trim());
+}
+function kta_shift_(o) {
+  const sh = kta_tab_(KTA_SHIFT_TAB, KTA_SHIFT_COLS), now = new Date();
+  const day = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy'), hm = Utilities.formatDate(now, 'Asia/Jerusalem', 'HH:mm');
+  const who = String(o.by || '').trim().slice(0, 30);
+  if (o.action === 'agentShiftStart') {
+    if (!who) return { ok: false, text: 'כתבו את השם שלכם.' };
+    const open = kta_rows_(sh, 9).find(r => r[5] === 'פתוחה' && kta_norm_(r[2]) === kta_norm_(who));
+    if (open) return { shiftId: open[0] };   // כבר יש משמרת פתוחה לאותו שם – לא פותחים כפולה
+    const id = 'M' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4);
+    sh.appendRow([id, day, who, hm, '', 'פתוחה', '', '', '']);
+    kta_logRow_('לוח צוות', who, 'התחלת משמרת', id, '');
+    return { shiftId: id };
+  }
+  if (o.action === 'agentShiftClose') {
+    const r = kta_rows_(sh, 9).find(x => x[0] === String(o.id));
+    if (!r) return { ok: false, text: 'המשמרת לא נמצאה.' };
+    if (r[5] !== 'פתוחה') return { ok: false, text: 'המשמרת כבר נסגרה.' };
+    if (!who) return { ok: false, text: 'חובה לכתוב מי סוגר/ת.' };
+    const items = kta_chkItems_(), done = (Array.isArray(o.done) ? o.done : []).map(String);
+    const miss = items.filter(t => done.indexOf(t) < 0), issue = String(o.issue || '').trim().slice(0, 500);
+    if (miss.length && !issue) return { ok: false, miss: miss, text: 'לא סומנו ' + miss.length + ' משימות. סמנו אותן, או כתבו בשדה "תקלה / מה לא בוצע" למה.' };
+    const st = issue ? 'נסגרה עם תקלה' : 'נסגרה';
+    sh.getRange(r.row, 5, 1, 5).setValues([[hm + (who !== r[2] ? ' · ' + who : ''), st, items.length - miss.length + '/' + items.length, miss.join(' · '), issue]]);
+    kta_logRow_('לוח צוות', who, 'סגירת משמרת', r[0], st + (issue ? ': ' + issue : ''));
+    if (issue) try {
+      const to = (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail();
+      MailApp.sendEmail({ to, name: 'לוח צוות כל טוב', subject: '⚠️ סגירת משמרת עם תקלה · ' + who + ' · ' + day,
+        body: who + ' סגר/ה משמרת (' + r[3] + '–' + hm + ').\n\nתקלה / הערה: ' + issue + (miss.length ? '\n\nלא בוצע:\n• ' + miss.join('\n• ') : '') + '\n\n' + KTA_BOARD_URL + '?tab=shift' });
+    } catch (e) { }
+    return { closed: r[0], status: st };
+  }
+}
+function kta_shiftInfo_() {
+  try {
+    const rows = kta_rows_(kta_tab_(KTA_SHIFT_TAB, KTA_SHIFT_COLS), 9);
+    return { items: kta_chkItems_(), open: rows.filter(r => r[5] === 'פתוחה').map(r => ({ id: r[0], date: r[1], by: r[2], start: r[3] })),
+      recent: rows.slice(-12).reverse().map(r => ({ id: r[0], date: r[1], by: r[2], start: r[3], end: r[4], status: r[5], done: r[6], miss: r[7], issue: r[8] })) };
+  } catch (e) { return { items: [], open: [], recent: [], err: String(e) }; }
+}
+
+/* ======================= לידים מהאתר: התחילו הזמנה ולא סיימו =======================
+   הדף שולח (רק אם הלקוח השאיר טלפון וסימן "אפשר לחזור אליי") כשהוא עוזב בלי לשלוח.
+   נרשם בלשונית "לידים" (בנפרד מההזמנות), שורה אחת לטלפון ביום. אם בינתיים נשלחה הזמנה מאותו טלפון – מסומן "הזמין באתר".
+   מייל לדב רק אחרי 20 דקות בלי הזמנה (בדיקה בטריגר של 5 דקות). */
+const KTA_LEAD_TAB = 'לידים', KTA_LEAD_COLS = ['ליד\\שיחה', 'מקור', 'תאריך', 'משך שיחה', 'שם', 'טלפון', 'ווטצאפ', 'מייל', 'כתובת', 'סטטוס', 'חשוד', 'מצב ניסיון הזמנה באתר', 'נקלט באתר', 'התראה לדב'];
+function kta_leadSheet_() {
+  const ss = kta_ss_();
+  let sh = ss.getSheetByName(KTA_LEAD_TAB);
+  if (!sh) { sh = ss.insertSheet(KTA_LEAD_TAB); sh.setRightToLeft(true); }
+  if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, KTA_LEAD_COLS.length).setValues([KTA_LEAD_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  let H = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getDisplayValues()[0].map(x => String(x).trim());
+  KTA_LEAD_COLS.forEach(c => { if (H.indexOf(c) < 0) { sh.getRange(1, H.length + 1).setValue(c).setFontWeight('bold'); H.push(c); } });
+  const ix = {}; H.forEach((c, i) => ix[c] = i);
+  return { sh, H, ix };
+}
+const kta_ph_ = p => { let d = kta_digits_(p); if (/^972/.test(d)) d = '0' + d.slice(3); return d; };
+function kta_lead_(o) {
+  const phone = kta_ph_(o.phone);
+  if (o.consent !== true) return { ok: false, text: 'no consent' };
+  if (!/^0(5\d{8}|[2-4689]\d{7}|7\d{8})$/.test(phone)) return { ok: false, text: 'bad phone' };
+  if (!kta_rate_('lead', 40)) return { ok: false, text: 'busy' };
+  const c = CacheService.getScriptCache(), ck = 'kta_ld_' + phone;
+  const page = { shabbat: 'שבת', event: 'אירועים', thursday: 'ליל שישי' }[o.page] || 'אתר';
+  const name = String(o.name || '').trim().slice(0, 60), stage = String(o.stage || '').trim().slice(0, 300);
+  if (kta_orderedRecently_(phone)) return { ok: true, skip: 'ordered' };
+  const L = kta_leadSheet_(), now = new Date(), day = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd/MM/yyyy'), ts = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+  const last = L.sh.getLastRow(), rows = last < 2 ? [] : L.sh.getRange(2, 1, last - 1, L.H.length).getDisplayValues();
+  const i = rows.findIndex(r => kta_ph_(r[L.ix['טלפון']]) === phone && String(r[L.ix['מקור']]).indexOf('אתר') === 0 && r[L.ix['תאריך']] === day);
+  if (i >= 0) {   // אותו טלפון היום – מעדכנים את השורה הקיימת, לא מוסיפים כפולה
+    const row = i + 2;
+    if (name && !rows[i][L.ix['שם']]) L.sh.getRange(row, L.ix['שם'] + 1).setValue(name);
+    if (rows[i][L.ix['סטטוס']] === 'פניה פתוחה') L.sh.getRange(row, L.ix['מצב ניסיון הזמנה באתר'] + 1, 1, 2).setValues([[stage, ts]]);
+    return { ok: true, dup: true };
+  }
+  const v = { 'ליד\\שיחה': 'ליד', 'מקור': 'אתר – ' + page, 'תאריך': day, 'שם': name, 'טלפון': "'" + phone, 'סטטוס': 'פניה פתוחה', 'מצב ניסיון הזמנה באתר': stage || 'השאיר/ה טלפון ולא שלח/ה הזמנה', 'נקלט באתר': ts, 'התראה לדב': 'ממתין' };
+  L.sh.appendRow(L.H.map(h => v[h] != null ? v[h] : ''));
+  c.put(ck, '1', 600);
+  kta_logRow_('אתר', phone, 'ליד', page, stage.slice(0, 120));
+  return { ok: true };
+}
+function kta_orderedRecently_(phone) {   // הזמנה מאותו טלפון ב-3 הימים האחרונים
+  try {
+    const sh = kta_ss_().getSheetByName(KTA_CFG.ORDERS_TAB), last = sh.getLastRow();
+    if (last < 2) return false;
+    const n = Math.min(300, last - 1), v = sh.getRange(last - n + 1, 1, n, 5).getDisplayValues(), lim = Date.now() - 3 * 86400000;
+    return v.some(r => kta_ph_(r[4]) === phone && (() => { const m = String(r[1]).match(/(\d+)\.(\d+)\.(\d{4})/); return !m || new Date(+m[3], m[2] - 1, +m[1]).getTime() >= lim - 86400000; })());
+  } catch (e) { return false; }
+}
+function kta_leadOrdered_(o) {   // נקרא כשמגיעה הזמנה חדשה (action:new) – סוגר לידים פתוחים מאותו טלפון
+  try {
+    const phone = kta_ph_(o.phone); if (phone.length < 9) return;
+    const sh = kta_ss_().getSheetByName(KTA_LEAD_TAB); if (!sh || sh.getLastRow() < 2) return;
+    const L = kta_leadSheet_(), rows = L.sh.getRange(2, 1, L.sh.getLastRow() - 1, L.H.length).getDisplayValues();
+    rows.forEach((r, i) => {
+      if (kta_ph_(r[L.ix['טלפון']]) === phone && String(r[L.ix['מקור']]).indexOf('אתר') === 0 && r[L.ix['סטטוס']] === 'פניה פתוחה') {
+        L.sh.getRange(i + 2, L.ix['סטטוס'] + 1).setValue('הזמין באתר');
+        if (r[L.ix['התראה לדב']] === 'ממתין') L.sh.getRange(i + 2, L.ix['התראה לדב'] + 1).setValue('לא נדרש');
+      }
+    });
+  } catch (e) { }
+}
+function kta_leadNotify_() {   // מהטריגר של 5 דקות: לידים פתוחים בני 20+ דקות → מייל אחד לדב
+  try {
+    const sh = kta_ss_().getSheetByName(KTA_LEAD_TAB); if (!sh || sh.getLastRow() < 2) return;
+    const L = kta_leadSheet_(), rows = L.sh.getRange(2, 1, L.sh.getLastRow() - 1, L.H.length).getDisplayValues(), out = [];
+    rows.forEach((r, i) => {
+      if (r[L.ix['התראה לדב']] !== 'ממתין') return;
+      const m = String(r[L.ix['נקלט באתר']]).match(/(\d+)\.(\d+)\.(\d{4}) (\d+):(\d+)/);
+      const t = m ? kta_ilTime_(+m[3], +m[2], +m[1], +m[4], +m[5]) : 0;
+      if (Date.now() - t < 20 * 60000) return;
+      const phone = kta_ph_(r[L.ix['טלפון']]);
+      if (r[L.ix['סטטוס']] !== 'פניה פתוחה' || kta_orderedRecently_(phone)) { L.sh.getRange(i + 2, L.ix['התראה לדב'] + 1).setValue('לא נדרש'); return; }
+      out.push('• ' + (r[L.ix['שם']] || 'ללא שם') + ' · ' + phone + ' · ' + r[L.ix['מקור']] + '\n  ' + r[L.ix['מצב ניסיון הזמנה באתר']] + '\n  וואטסאפ: https://wa.me/972' + phone.slice(1));
+      L.sh.getRange(i + 2, L.ix['התראה לדב'] + 1).setValue('נשלח ' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM HH:mm'));
+    });
+    if (!out.length) return;
+    const to = (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail();
+    MailApp.sendEmail({ to, name: 'אתר כל טוב', subject: '📞 ' + out.length + ' ' + (out.length === 1 ? 'לקוח התחיל' : 'לקוחות התחילו') + ' הזמנה באתר ולא סיימו',
+      body: 'הלקוחות השאירו טלפון, סימנו "אפשר לחזור אליי" ולא שלחו הזמנה:\n\n' + out.join('\n\n') + '\n\nהכול בלשונית "לידים" בגיליון. אחרי שיחה – לשנות סטטוס.' });
+  } catch (e) { kta_logRow_('אתר', '', 'ליד-שגיאה', String(e), ''); }
+}
+function kta_ilTime_(y, mo, d, h, mi) {   // זמן ישראל → מילישניות (מתחשב בשעון קיץ)
+  const guess = Date.UTC(y, mo - 1, d, h, mi), off = Utilities.formatDate(new Date(guess), 'Asia/Jerusalem', 'Z');
+  const mm = String(off).match(/([+-])(\d\d)(\d\d)/); const o = mm ? (mm[1] === '-' ? -1 : 1) * (+mm[2] * 60 + +mm[3]) : 120;
+  return guess - o * 60000;
 }

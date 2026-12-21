@@ -73,6 +73,19 @@ nav button.on{background:var(--g);color:#fff}
 .upd .area{display:inline-block;background:#eef3f4;border-radius:20px;padding:1px 9px;font-size:.8rem;font-weight:700;margin-left:6px}.upd a{color:var(--g);font-weight:700;word-break:break-all}
 .upd .ub{border:0;border-radius:10px;padding:7px 12px;font-weight:700;background:#e2e8ea;margin-top:6px}.upd .nt{background:#fff8e1;border-radius:8px;padding:5px 8px;margin-top:6px;font-size:.9rem}
 #updForm textarea{width:100%;min-height:110px;font:inherit;font-size:16px;padding:10px;border:1px solid #ccd;border-radius:10px;box-sizing:border-box}
+.shwrap{padding:10px 12px 90px;max-width:640px;margin:0 auto}
+.startBox{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08);text-align:center}
+.startBox input,.closeBox input,.closeBox textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:16px;box-sizing:border-box}
+.bigGo{width:100%;margin-top:12px;border:0;border-radius:14px;padding:16px;background:#2e7d32;color:#fff;font-weight:800;font-size:1.25rem}
+.chk{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:13px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;font-weight:700;font-size:1.05rem}
+.chk .ck{width:30px;height:30px;border-radius:8px;border:2px solid var(--g);flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+.chk.on .ck{background:var(--g)}.chk.on .t{text-decoration:line-through;color:var(--soft)}.chk.miss{outline:2px solid var(--bad)}
+.closeBox{background:#fff;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.closeBox textarea{min-height:70px}
+.prog{font-weight:800;color:var(--g);margin:4px 2px 10px}
+#shiftBar{margin:10px 12px 0;padding:11px 14px;border-radius:12px;background:#e8f5e9;border:1px solid #81c784;font-weight:800;cursor:pointer}
+.shr{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:.93rem;box-shadow:0 1px 2px rgba(0,0,0,.06)}.shr b{color:var(--g)}.shr.bad b{color:var(--bad)}
+.oth{display:flex;align-items:center;gap:8px;background:#fff8e1;border-radius:12px;padding:10px 12px;margin-top:8px;font-weight:700}.oth span{flex:1}.oth button{border:0;border-radius:10px;padding:8px 12px;background:#ffb300;font-weight:800}
 </style>
 </head>
 <body>
@@ -84,12 +97,14 @@ nav button.on{background:var(--g);color:#fff}
   <button class="hb" id="refBtn" title="רענון">⟳</button>
   <button class="hb" onclick="print()" title="הדפסה">🖨️</button>
 </header>
-<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button><button id="tU">📌 עדכונים <span id="cU"></span></button></nav>
+<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button><button id="tU">📌 עדכונים <span id="cU"></span></button><button id="tM">✅ משמרת <span id="cM"></span></button></nav>
+<div id="shiftBar" class="hidden"></div>
 <div id="ownerBar" class="hidden"></div>
 <div class="legend" id="legend"><span style="--c:var(--ok)">בתוקף</span><span style="--c:#f0a400">נשארו יומיים או פחות</span><span style="--c:var(--bad)">פג תוקף – לא להגיש</span></div>
 <main id="list"><div class="empty">טוען…</div></main>
 <section class="shopwrap hidden" id="shopView"></section>
 <section class="updwrap hidden" id="updView"></section>
+<section class="shwrap hidden" id="shiftView"></section>
 
 <div id="login"><div class="box">
   <h3>כניסת צוות</h3>
@@ -168,7 +183,7 @@ const il=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'.'+m+'.'+y};
 const short=s=>String(s).slice(0,5);
 function badge(n){return n<0?'פג לפני '+(-n)+(n===-1?' יום':' ימים'):n===0?'היום יום אחרון!':n===1?'פג מחר':'נשארו '+n+' ימים'}
 function render(r){last=r;shopNames=[...new Set([...(r.shopNames||[]),...SHOP_ALL,...((r.shop&&r.shop.history)||[])])];ignored=r.ignored||[];
-  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
+  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderShift(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
   $('sub').textContent='כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
   names=[...new Set([...(r.names||[]),...SITE_SALADS])];$('names').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
   if(!r.rows.length){$('list').innerHTML='<div class="empty">אין סלטים פתוחים ברשימה. לחצו "＋ אצווה" כדי להוסיף.</div>';return}
@@ -194,8 +209,8 @@ $('ownerBar').onclick=()=>$('pend').classList.add('on');$('px').onclick=()=>$('p
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const pi=b.closest('.pi');b.disabled=true;
   api({action:'agentItemDecide',row:pi.dataset.row,decision:b.dataset.d,price:pi.querySelector('.pp').value,rename:pi.querySelector('.pn').value}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast(b.dataset.d==='approve'?'אושר ✓':'סומן חד־פעמי');if(!(r.pending||[]).length&&!(r.toSite||[]).length)$('pend').classList.remove('on')}).catch(()=>toast('לא נשמר – אין חיבור'))});
 /* טאבים */
-function setView(v){view=v;$('tS').classList.toggle('on',v==='S');$('tK').classList.toggle('on',v==='K');$('tU').classList.toggle('on',v==='U');$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('addBtn').style.display=v==='U'?'none':'';$('shopBtn').style.display=v==='U'?'none':'';$('updBtn').style.display=v==='U'?'':'none'}
-$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');
+function setView(v){view=v;['S','K','U','M'].forEach(k=>$('t'+k).classList.toggle('on',v===k));$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('shiftView').classList.toggle('hidden',v!=='M');$('addBtn').style.display=v==='S'||v==='K'?'':'none';$('shopBtn').style.display=v==='S'||v==='K'?'':'none';$('updBtn').style.display=v==='U'?'':'none';if(last)renderShift(last)}
+$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');$('tM').onclick=()=>setView('M');
 /* עדכונים (מזכירות / סושיאל) */
 function renderUpd(r){const acc=r.updAccess!==false;$('tU').style.display=acc?'':'none';if(!acc){$('updView').innerHTML='';if(view==='U')setView('S');return}
   if(!r.upd){$('cU').textContent='';$('updView').innerHTML='<div class="empty" style="color:var(--bad);font-weight:700">⚠️ השרת עדיין בגרסה הישנה – צריך להדביק את agent.gs החדש ולפרסם גרסה חדשה.</div>';return}
@@ -236,6 +251,47 @@ $('ugo').onclick=()=>{const t=$('ut').value.trim(),x=$('uxx').value.trim(),l=$('
   try{if(w)localStorage.setItem('kta_by',w)}catch(e){}
   $('ugo').disabled=true;api({action:'agentUpdAdd',area:$('ua').value,title:t,text:x,link:l,by:w}).then(r=>{$('ugo').disabled=false;if(!r.ok){$('uerr').textContent=r.text||'שגיאה';return}$('updForm').classList.remove('on');toast('✔ העדכון נשלח');render(r);setView('U')}).catch(()=>{$('ugo').disabled=false;$('uerr').textContent='אין חיבור לשרת – נסו שוב'})};
 if(/[?&#]tab=upd/.test(location.href))setTimeout(()=>setView('U'),0);
+if(/[?&#]tab=shift/.test(location.href))setTimeout(()=>setView('M'),0);
+/* ===== משמרת + צ'קליסט סגירה ===== */
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let closingId=null;
+function myShift(r){const sh=r.shift;if(!sh)return null;const id=LS.get('kta_shift');return sh.open.find(x=>x.id===id)||null}
+function ticks(id){try{return JSON.parse(LS.get('kta_ticks_'+id)||'[]')}catch(e){return []}}
+function renderShift(r){const sh=r.shift,v=$('shiftView'),bar=$('shiftBar');
+  if(!sh){$('tM').style.display='none';bar.classList.add('hidden');return}
+  const mine=myShift(r),myId=LS.get('kta_shift');if(!mine&&myId&&(sh.recent||[]).some(x=>x.id===myId&&x.status!=='פתוחה'))LS.set('kta_shift',null);/* נסגרה ע"י מישהו אחר */
+  const cur=closingId?sh.open.find(x=>x.id===closingId):mine;if(closingId&&!cur)closingId=null;
+  $('cM').textContent=sh.open.length?'('+sh.open.length+')':'';
+  bar.classList.toggle('hidden',!mine||view==='M');if(mine)bar.innerHTML='🔔 '+esc(mine.by)+', המשמרת שלך פתוחה מ-'+esc(mine.start)+' · לפני שהולכים: צ\'קליסט סגירה ←';
+  if(view!=='M')return;
+  let h='';
+  if(cur){const t=ticks(cur.id),n=sh.items.filter(x=>t.includes(x)).length;
+    h+='<div class="prog">'+(cur===mine?'המשמרת שלך':'סגירת המשמרת של '+esc(cur.by))+' · התחילה '+esc(cur.start)+' · בוצע '+n+'/'+sh.items.length+'</div>'+
+      sh.items.map(x=>'<div class="chk'+(t.includes(x)?' on':'')+'" data-it="'+esc(x)+'"><span class="ck">'+(t.includes(x)?'✓':'')+'</span><span class="t">'+esc(x)+'</span></div>').join('')+
+      '<div class="closeBox"><label for="shIssue">תקלה / מה לא בוצע ולמה (חובה אם משהו לא סומן)</label><textarea id="shIssue" maxlength="500" placeholder="למשל: המקרר הקטן לא מקרר, נגמר נוזל כלים…">'+esc(LS.get('kta_issue_'+cur.id)||'')+'</textarea>'+
+      '<label for="shBy">מי סוגר/ת</label><input id="shBy" maxlength="30" value="'+esc(cur===mine?cur.by:by())+'"><div class="err" id="shErr"></div><button class="bigGo" id="shClose" style="background:var(--g)">🔒 סגירת משמרת</button>'+
+      (cur!==mine?'<button class="go go2" id="shBack">חזרה</button>':'')+'</div>'}
+  else h+='<div class="startBox"><h3 style="margin:0 0 10px;color:var(--g)">מתחילים משמרת?</h3><label for="shName" style="text-align:right">השם שלך</label><input id="shName" maxlength="30" value="'+esc(by())+'"><div class="err" id="shErr"></div><button class="bigGo" id="shStart">🟢 התחלתי משמרת</button><div class="meta" style="margin-top:8px">בסוף המשמרת – צ\'קליסט סגירה כאן</div></div>';
+  const others=sh.open.filter(x=>x!==cur&&x!==mine);
+  if(others.length)h+='<div class="sec">משמרות פתוחות</div>'+others.map(x=>'<div class="oth"><span>'+esc(x.by)+' · מ-'+esc(x.start)+' ('+esc(x.date)+')</span><button data-closeother="'+esc(x.id)+'">סגירה במקומו</button></div>').join('');
+  if(r.owner&&sh.recent&&sh.recent.length)h+='<div class="sec">משמרות אחרונות</div>'+sh.recent.map(x=>'<div class="shr'+(/תקלה/.test(x.status)?' bad':'')+'"><b>'+esc(x.status)+'</b> · '+esc(x.by)+' · '+esc(x.date)+' '+esc(x.start)+(x.end?'–'+esc(x.end):'')+(x.done?' · בוצע '+esc(x.done):'')+(x.miss?'<br>לא בוצע: '+esc(x.miss):'')+(x.issue?'<br>⚠️ '+esc(x.issue):'')+'</div>').join('');
+  v.innerHTML=h}
+$('shiftBar').onclick=()=>setView('M');
+$('shiftView').addEventListener('input',e=>{if(e.target.id==='shIssue'){const id=closingId||LS.get('kta_shift');if(id)LS.set('kta_issue_'+id,e.target.value)}});
+$('shiftView').addEventListener('click',e=>{const c=e.target.closest('.chk');const sh=last&&last.shift;if(!sh)return;
+  if(c){const id=closingId||LS.get('kta_shift');const t=ticks(id),it=c.dataset.it,i=t.indexOf(it);i<0?t.push(it):t.splice(i,1);LS.set('kta_ticks_'+id,JSON.stringify(t));const iss=$('shIssue')&&$('shIssue').value;renderShift(last);return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.closeother){closingId=b.dataset.closeother;renderShift(last);return}
+  if(b.id==='shBack'){closingId=null;renderShift(last);return}
+  if(b.id==='shStart'){const n=$('shName').value.trim();if(!n){$('shErr').textContent='כתבו את השם שלכם';return}LS.set('kta_by',n);b.disabled=true;
+    api({action:'agentShiftStart',by:n}).then(r=>{b.disabled=false;if(!r.ok){$('shErr').textContent=r.text||'שגיאה';return}LS.set('kta_shift',r.shiftRes.shiftId);closingId=null;render(r);toast('✔ משמרת נעימה! הצ\'קליסט מחכה כאן')}).catch(()=>{b.disabled=false;$('shErr').textContent='אין חיבור לשרת – נסו שוב'});return}
+  if(b.id==='shClose'){const id=closingId||LS.get('kta_shift'),w=$('shBy').value.trim(),iss=$('shIssue').value.trim(),t=ticks(id);
+    if(!w){$('shErr').textContent='כתבו מי סוגר/ת';return}
+    const miss=sh.items.filter(x=>!t.includes(x));
+    if(miss.length&&!iss){$('shErr').textContent='לא סומנו '+miss.length+' משימות – סמנו אותן או כתבו בשדה התקלה למה';document.querySelectorAll('.chk').forEach(el=>el.classList.toggle('miss',miss.includes(el.dataset.it)));return}
+    b.disabled=true;api({action:'agentShiftClose',id,by:w,done:t,issue:iss}).then(r=>{b.disabled=false;if(!r.ok){$('shErr').textContent=r.text||'שגיאה';return}
+      ['kta_ticks_','kta_issue_'].forEach(k=>LS.set(k+id,null));if(id===LS.get('kta_shift'))LS.set('kta_shift',null);closingId=null;render(r);toast(r.shiftRes&&/תקלה/.test(r.shiftRes.status)?'נסגרה – דב קיבל הודעה על התקלה':'✔ המשמרת נסגרה. תודה!')}).catch(()=>{b.disabled=false;$('shErr').textContent='לא נשמר – אין חיבור. נסו שוב'})}
+});
 function load(){if(!KEY){$('login').classList.add('on');return}if(busy)return;busy=true;
   api({action:'agentBoard'}).then(r=>{busy=false;if(r.auth===false){KEY='';try{localStorage.removeItem('kta_staff')}catch(e){};$('lerr').textContent=r.text;$('login').classList.add('on');return}
     if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>{busy=false;toast('אין חיבור לשרת – מנסה שוב בעוד דקה')})}
