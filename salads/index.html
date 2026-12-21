@@ -108,7 +108,7 @@ nav button.on{background:var(--g);color:#fff}
 
 <div id="login"><div class="box">
   <h3>כניסת צוות</h3>
-  <label for="code">קוד צוות</label><input id="code" type="password" inputmode="numeric" autocomplete="off">
+  <label for="code">הקוד האישי שלך</label><input id="code" type="password" inputmode="numeric" autocomplete="off">
   <div class="err" id="lerr"></div>
   <button class="go" id="lgo">כניסה</button>
 </div></div>
@@ -184,7 +184,7 @@ const short=s=>String(s).slice(0,5);
 function badge(n){return n<0?'פג לפני '+(-n)+(n===-1?' יום':' ימים'):n===0?'היום יום אחרון!':n===1?'פג מחר':'נשארו '+n+' ימים'}
 function render(r){last=r;shopNames=[...new Set([...(r.shopNames||[]),...SHOP_ALL,...((r.shop&&r.shop.history)||[])])];ignored=r.ignored||[];
   $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderShift(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
-  $('sub').textContent='כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+  $('sub').textContent=(r.me?'שלום '+r.me+' · ':'')+'כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
   names=[...new Set([...(r.names||[]),...SITE_SALADS])];$('names').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
   if(!r.rows.length){$('list').innerHTML='<div class="empty">אין סלטים פתוחים ברשימה. לחצו "＋ אצווה" כדי להוסיף.</div>';return}
   $('list').innerHTML=r.rows.map(x=>{const cls=x.daysLeft<0?'bad':x.daysLeft<=2?'warn':'ok';
@@ -274,6 +274,8 @@ function renderShift(r){const sh=r.shift,v=$('shiftView'),bar=$('shiftBar');
   else h+='<div class="startBox"><div class="err" id="shErr"></div><button class="bigGo" id="shStart" style="margin-top:0">🟢 התחלתי משמרת</button><div class="meta" style="margin-top:8px">בסוף המשמרת – צ\'קליסט סגירה כאן</div></div>';
   const others=sh.open.filter(x=>x!==cur&&x!==mine);
   if(others.length)h+='<div class="sec">משמרות פתוחות</div>'+others.map(x=>'<div class="oth"><span>'+esc(x.by)+' · מ-'+esc(x.start)+' ('+esc(x.date)+')</span><button data-closeother="'+esc(x.id)+'">סגירה במקומו</button></div>').join('');
+  if(r.owner&&r.users)h+='<div class="sec">👥 עובדים – כל אחד נכנס עם הקוד שלו</div>'+r.users.map(u=>'<div class="shr" style="display:flex;align-items:center;gap:8px'+(u.on?'':';opacity:.5')+'"><span style="flex:1"><b>'+esc(u.name)+'</b> · קוד <b dir="ltr">'+esc(u.code)+'</b>'+(u.on?'':' · מבוטל')+'</span>'+(u.on?'<a class="ub" style="text-decoration:none;color:#fff;background:#25D366;border-radius:10px;padding:6px 10px;font-weight:700" target="_blank" href="https://wa.me/?text='+encodeURIComponent('שלום '+u.name+'! לוח הצוות של כל טוב: '+location.origin+location.pathname+'\nהקוד האישי שלך: '+u.code)+'">שליחה</a><button class="ub" data-uop="off" data-code="'+esc(u.code)+'">ביטול</button>':'<button class="ub" data-uop="on" data-code="'+esc(u.code)+'">החזרה</button>')+'</div>').join('')+
+    '<div class="srow"><input id="uNew" placeholder="שם עובד חדש" maxlength="30" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px"><button id="uAdd" style="border:0;border-radius:10px;padding:0 16px;background:var(--g);color:#fff;font-weight:800">＋ הוספה</button></div><div class="err" id="uErr"></div>';
   if(r.owner&&sh.recent&&sh.recent.length)h+='<div class="sec">משמרות אחרונות</div>'+sh.recent.map(x=>'<div class="shr'+(/תקלה/.test(x.status)?' bad':'')+'"><b>'+esc(x.status)+'</b> · '+esc(x.by)+' · '+esc(x.date)+' '+esc(x.start)+(x.end?'–'+esc(x.end):'')+(x.done?' · בוצע '+esc(x.done):'')+(x.miss?'<br>לא בוצע: '+esc(x.miss):'')+(x.issue?'<br>⚠️ '+esc(x.issue):'')+'</div>').join('');
   v.innerHTML=h}
 $('shiftBar').onclick=()=>setView('M');
@@ -281,6 +283,8 @@ $('shiftView').addEventListener('input',e=>{if(e.target.id==='shIssue'){const id
 $('shiftView').addEventListener('click',e=>{const c=e.target.closest('.chk');const sh=last&&last.shift;if(!sh)return;
   if(c){const id=closingId||LS.get('kta_shift');const t=ticks(id),it=c.dataset.it,i=t.indexOf(it);i<0?t.push(it):t.splice(i,1);LS.set('kta_ticks_'+id,JSON.stringify(t));const iss=$('shIssue')&&$('shIssue').value;renderShift(last);return}
   const b=e.target.closest('button');if(!b)return;
+  if(b.id==='uAdd'){const n=$('uNew').value.trim();if(!n)return $('uNew').focus();b.disabled=true;api({action:'agentUsers',op:'add',name:n}).then(r=>{b.disabled=false;if(!r.ok){$('uErr').textContent=r.text||'שגיאה';return}render(r);toast('✔ נוסף – לחצו "שליחה" כדי לשלוח לו את הקוד')}).catch(()=>{b.disabled=false;$('uErr').textContent='אין חיבור'});return}
+  if(b.dataset.uop){b.disabled=true;api({action:'agentUsers',op:b.dataset.uop,code:b.dataset.code}).then(r=>{if(!r.ok)return toast(r.text||'שגיאה');render(r)}).catch(()=>toast('אין חיבור'));return}
   if(b.dataset.closeother){closingId=b.dataset.closeother;renderShift(last);return}
   if(b.id==='shBack'){closingId=null;renderShift(last);return}
   if(b.id==='shStart'){const n=by()||'צוות';b.disabled=true;
@@ -307,7 +311,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   if(b.dataset.a==='okThr'){b.disabled=true;api({action:'agentBoardLeft',id,thrown:true,by:by()}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast('סומן כנזרק')}).catch(()=>toast('לא נשמר – אין חיבור'))}
 });
 /* טופס אצווה */
-const by=()=>{try{return localStorage.getItem('kta_by')||''}catch(e){return ''}};
+const by=()=>{if(last&&last.me)return last.me;try{return localStorage.getItem('kta_by')||''}catch(e){return ''}};
 function showExp(){const d=$('fd').value,e=$('fe').value;if(!e){$('expShow').textContent='';return}
   const n=Math.round((new Date(e)-new Date(d||iso(new Date())))/864e5);$('expShow').textContent='תקף עד '+il(e)+' ('+n+' ימים מהייצור)'}
 $('addBtn').onclick=()=>{$('fn').value='';$('fq').value='';$('fd').value=iso(new Date());$('fe').value='';$('fb').value=by();$('ferr').textContent='';fHint();showExp();$('form').classList.add('on');$('fn').focus()};

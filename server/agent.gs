@@ -218,7 +218,7 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -228,11 +228,14 @@ function kta_handle(e) {
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
     if (o.action === 'agentLead') return kta_json_(kta_lead_(o));
-    if (/^agent(Board|Shop|ItemDecide|Upd|Shift)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), sec = String(KTA_CFG.SEC_KEY || '').trim(), k = String(o.key || '').trim();
-      if (!k || !((staff && k === staff) || (sec && k === sec) || kta_isOwnerKey_(k))) { c.put('kta_badstaff', String(bad + 1), 900); return kta_json_({ ok: false, auth: false, text: staff ? 'קוד צוות שגוי.' : 'לא הוגדר "קוד צוות" בלשונית הגדרות.' }); }
+      const usr = k ? kta_users_().find(u => u.on && u.code === k) : null;   // קוד אישי של עובד
+      KTA_ME = usr ? usr.name : '';
+      if (usr) o.by = usr.name;
+      if (!k || !(usr || (staff && k === staff) || (sec && k === sec) || kta_isOwnerKey_(k))) { c.put('kta_badstaff', String(bad + 1), 900); return kta_json_({ ok: false, auth: false, text: 'קוד שגוי.' }); }
       KTA_WHO = kta_isOwnerKey_(k) ? 'מנהל' : (sec && k === sec) ? 'מזכירות' : 'צוות';
       if (/^agentUpd/.test(o.action) && KTA_WHO === 'צוות') return kta_json_({ ok: false, text: 'אין הרשאה לעדכונים.' });
       return kta_json_(kta_board_(o));
@@ -1001,6 +1004,7 @@ function kta_board_(o) {
   }
   if (/^agentShop/.test(o.action)) { const e = kta_shop_(o); if (e) return e; }
   if (/^agentUpd/.test(o.action)) { const e = kta_upd_(o); if (e) return e; }
+  if (o.action === 'agentUsers') { const e = kta_usersAct_(o); if (e) return e; }
   let shiftRes = null;
   if (/^agentShift/.test(o.action)) { shiftRes = kta_shift_(o) || {}; if (shiftRes.ok === false) return shiftRes; }
   if (o.action === 'agentItemDecide') {
@@ -1015,7 +1019,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
@@ -1479,4 +1483,36 @@ function kta_ilTime_(y, mo, d, h, mi) {   // זמן ישראל → מילישנ�
   const guess = Date.UTC(y, mo - 1, d, h, mi), off = Utilities.formatDate(new Date(guess), 'Asia/Jerusalem', 'Z');
   const mm = String(off).match(/([+-])(\d\d)(\d\d)/); const o = mm ? (mm[1] === '-' ? -1 : 1) * (+mm[2] * 60 + +mm[3]) : 120;
   return guess - o * 60000;
+}
+
+/* ======================= עובדים: קוד אישי לכל עובד =======================
+   לשונית "עובדים": שם · קוד · פעיל. נכנסים ללוח הצוות עם הקוד האישי והמערכת יודעת מי זה
+   (משמרות, קניות, אצוות נרשמים על שמו). המנהל מוסיף/מבטל עובדים מהלוח (👥 עובדים). קוד הצוות המשותף ממשיך לעבוד. */
+let KTA_ME = '';
+const KTA_USERS_TAB = 'עובדים', KTA_USERS_COLS = ['שם', 'קוד', 'פעיל', 'נוסף'];
+function kta_users_() {
+  try {
+    const sh = kta_ss_().getSheetByName(KTA_USERS_TAB); if (!sh || sh.getLastRow() < 2) return [];
+    return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues().map((r, i) => ({ row: i + 2, name: String(r[0]).trim(), code: String(r[1]).trim(), on: !/^לא/.test(String(r[2]).trim()) })).filter(u => u.name && u.code);
+  } catch (e) { return []; }
+}
+function kta_usersAct_(o) {
+  if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מגדיר עובדים.' };
+  let sh = kta_ss_().getSheetByName(KTA_USERS_TAB);
+  if (!sh) { sh = kta_ss_().insertSheet(KTA_USERS_TAB); sh.setRightToLeft(true); }
+  if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, KTA_USERS_COLS.length).setValues([KTA_USERS_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  const all = kta_users_();
+  if (o.op === 'add') {
+    const name = String(o.name || '').trim().slice(0, 30);
+    if (!name) return { ok: false, text: 'חסר שם.' };
+    if (all.some(u => u.on && kta_norm_(u.name) === kta_norm_(name))) return { ok: false, text: 'כבר יש עובד פעיל בשם הזה.' };
+    const taken = new Set(all.map(u => u.code).concat([String(KTA_CFG.STAFF_KEY || ''), String(KTA_CFG.SEC_KEY || ''), String(KTA_CFG.ADMIN_KEY || '')]));
+    let code = ''; for (let i = 0; i < 200 && (!code || taken.has(code)); i++) code = String(1000 + Math.floor(Math.random() * 9000));
+    sh.appendRow([name, "'" + code, 'כן', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy')]);
+  }
+  if (o.op === 'off' || o.op === 'on') {
+    const u = all.find(x => x.code === String(o.code));
+    if (!u) return { ok: false, text: 'העובד לא נמצא.' };
+    sh.getRange(u.row, 3).setValue(o.op === 'on' ? 'כן' : 'לא');
+  }
 }
