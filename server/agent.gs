@@ -218,7 +218,8 @@ function kta_stopEmailAgent() {
 function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
+  if (o && (o.action === 'pending' || o.action === 'printed')) { const pj = kta_printQueue_(o); if (pj) return pj; }   // הדפסות פנימיות לשירות ההדפסה בקופה
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -228,7 +229,7 @@ function kta_handle(e) {
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
     if (o.action === 'agentLead') return kta_json_(kta_lead_(o));
-    if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users|Print)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), sec = String(KTA_CFG.SEC_KEY || '').trim(), k = String(o.key || '').trim();
@@ -1005,6 +1006,8 @@ function kta_board_(o) {
   if (/^agentShop/.test(o.action)) { const e = kta_shop_(o); if (e) return e; }
   if (/^agentUpd/.test(o.action)) { const e = kta_upd_(o); if (e) return e; }
   if (o.action === 'agentUsers') { const e = kta_usersAct_(o); if (e) return e; }
+  let printRes = null;
+  if (o.action === 'agentPrint') { printRes = kta_printAdd_(o); if (printRes.ok === false) return printRes; }
   let shiftRes = null;
   if (/^agentShift/.test(o.action)) { shiftRes = kta_shift_(o) || {}; if (shiftRes.ok === false) return shiftRes; }
   if (o.action === 'agentItemDecide') {
@@ -1019,7 +1022,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
@@ -1515,4 +1518,48 @@ function kta_usersAct_(o) {
     if (!u) return { ok: false, text: 'העובד לא נמצא.' };
     sh.getRange(u.row, 3).setValue(o.op === 'on' ? 'כן' : 'לא');
   }
+}
+
+/* ======================= הדפסות פנימיות במדפסת הקופה (בלי הזמנה) =======================
+   משתמש מורשה בלוח הצוות שולח מסמך פנימי (צ'קליסט יומי / טקסט חופשי) → לשונית "הדפסות פנימיות" (תור נפרד).
+   שירות ההדפסה בקופה כבר שואל pending כל 20 שניות: כאן מוסיפים לתשובה גם את המסמכים הפנימיים (type:'internal'),
+   ו-printed עם מזהה INT-… מסמן רק את התור הפנימי. לא נוגעים בלשונית ההזמנות, בתשלומים או בהתראות. */
+const KTA_PRN_TAB = 'הדפסות פנימיות', KTA_PRN_COLS = ['מזהה', 'נוצר', 'מי', 'סוג', 'כותרת', 'payload', 'יעד', 'סטטוס', 'הודפס'];
+function kta_b64u_(str) { return Utilities.base64EncodeWebSafe(Utilities.newBlob(str).getBytes()).replace(/=+$/, ''); }
+function kta_printAdd_(o) {
+  const kind = o.kind === 'text' ? 'text' : 'checklist';
+  const now = new Date(), day = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy');
+  let title, items = [], text = '';
+  if (kind === 'checklist') { title = String(o.title || "צ'קליסט יומי").slice(0, 60); items = (Array.isArray(o.items) && o.items.length ? o.items : kta_chkItems_()).map(x => String(x).slice(0, 120)).slice(0, 40); if (!items.length) return { ok: false, text: 'אין משימות בצ\'קליסט.' }; }
+  else { title = String(o.title || 'הודעה פנימית').slice(0, 60); text = String(o.text || '').trim().slice(0, 1500); if (!text) return { ok: false, text: 'אין מה להדפיס – כתבו טקסט.' }; }
+  const sh = kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS);
+  const recent = kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[4] === title);
+  if (recent.length) return { ok: false, text: 'המסמך הזה כבר בתור להדפסה – הוא יודפס תוך פחות מדקה.' };   // מונע הדפסה כפולה מלחיצה כפולה
+  const id = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
+  const who = String(o.by || KTA_ME || KTA_WHO).slice(0, 30);
+  const payload = kta_b64u_(JSON.stringify({ k: kind, title, date: day, items, text, by: who, at: Utilities.formatDate(now, 'Asia/Jerusalem', 'HH:mm') }));
+  sh.appendRow([id, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), who, kind === 'text' ? 'טקסט' : "צ'קליסט", title, payload, o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+  kta_logRow_('לוח צוות', who, 'הדפסה פנימית', id, title);
+  return { id };
+}
+function kta_printList_() {
+  try { const sh = kta_ss_().getSheetByName(KTA_PRN_TAB); if (!sh) return [];
+    return kta_rows_(sh, 9).slice(-6).reverse().map(r => ({ id: r[0], at: r[1], by: r[2], title: r[4], status: r[7], printed: r[8] }));
+  } catch (e) { return []; }
+}
+function kta_printQueue_(o) {
+  if (typeof isAdmin_ !== 'function' || !isAdmin_(o.key)) return null;   // לא מנהל → Code.gs מטפל כרגיל
+  const sh = kta_ss_().getSheetByName(KTA_PRN_TAB);
+  if (o.action === 'printed') {
+    if (!/^INT-/.test(String(o.id || '')) || !sh) return null;            // הזמנה רגילה → Code.gs
+    const r = kta_rows_(sh, 9).find(x => x[0] === String(o.id));
+    if (!r) return kta_json_({ ok: false, error: 'מסמך לא נמצא' });
+    sh.getRange(r.row, 8, 1, 2).setValues([['הודפס', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]);
+    return kta_json_({ ok: true, id: r[0], printed: 'yes' });
+  }
+  // pending: תשובת ההזמנות הרגילה של Code.gs + מסמכים פנימיים ממתינים ליעד הזה
+  const base = pending_(sheet_(), o), want = o.target === 'a4' ? 'A4' : 'קופה';
+  if (sh) kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[6] === want).slice(0, 5)
+    .forEach(r => base.orders.push({ id: r[0], type: 'internal', payload: r[5], status: '', note: '' }));
+  return kta_json_(base);
 }

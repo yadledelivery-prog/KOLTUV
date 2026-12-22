@@ -145,6 +145,22 @@ $('saveBtn').onclick = () => { ls('api', $('api').value.trim()); ls('key', $('ke
 $('nowBtn').onclick = poll;
 $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
 
+/* ===== מסמך פנימי (לא הזמנה): צ'קליסט יומי / טקסט – מגיע מלוח הצוות דרך תור "הדפסות פנימיות" ===== */
+function renderInternal(p) {
+  const b = atob(p.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p.length + 3) % 4));
+  const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+  const head = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:1.5mm;margin-bottom:2mm">
+    <div style="font-size:.85em;font-weight:700">כל טוב · מסמך פנימי – לא הזמנה</div>
+    <div style="font-size:1.6em;font-weight:900;line-height:1.2">${esc(d.title || '')}</div>
+    <div style="font-size:1.25em;font-weight:900">${esc(d.date || '')}</div></div>`;
+  let body;
+  if (d.k === 'checklist') body = (d.items || []).map(t => `<div style="display:flex;align-items:flex-start;gap:2.5mm;padding:1.6mm 0;border-bottom:1px dashed #000;font-size:1.15em;font-weight:700;line-height:1.3"><span style="flex:none;width:5mm;height:5mm;border:2px solid #000;margin-top:.4mm"></span><span>${esc(t)}</span></div>`).join('') +
+    `<div style="margin-top:4mm;font-size:1.05em;font-weight:700">תקלות / הערות:</div><div style="border:2px solid #000;height:16mm;margin-top:1mm"></div>
+     <div style="margin-top:4mm;font-size:1.05em;font-weight:700">שם: ____________ &nbsp; שעה: ______</div>`;
+  else body = `<div style="font-size:1.2em;font-weight:700;line-height:1.5;white-space:pre-line">${esc(d.text || '')}</div>`;
+  return head + body + `<div style="margin-top:3mm;text-align:center;font-size:.8em">נשלח ע"י ${esc(d.by || '')} · ${esc(d.at || '')}</div>`;
+}
+
 /* ===== מצב בון בודד – לשירות ההדפסה ברקע (Chrome headless → PDF → מדפסת) =====
    kitchen/?ticket=1&w=w80&tw=64#t=shabbat&id=..&st=..&n=..&p=<payload>   (או #test=1) */
 const TQ = new URLSearchParams(location.search);
@@ -172,6 +188,7 @@ async function ticketMode() {
         <div style="letter-spacing:1.5mm;margin-top:2mm">${H1(10)} ${H1(10)} ${H1(10)} ${H1(10)} ${H1(10)}</div></div>`;
     } else
     if (H.get('test')) html = `<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">שירות ההדפסה ברקע עובד ✓</div><div class="ft">רוחב ${tw} מ"מ</div>`;
+    else if (H.get('t') === 'internal') html = renderInternal(H.get('p') || '');
     else html = await renderTicket({ type: H.get('t'), id: H.get('id'), payload: H.get('p'), status: H.get('st') || '', note: H.get('n') || '' });
   } catch (e) { document.body.innerHTML = 'ERROR ' + esc(e.message); document.title = 'ERROR'; return; }
   document.documentElement.style.setProperty('--tw', tw + 'mm');
