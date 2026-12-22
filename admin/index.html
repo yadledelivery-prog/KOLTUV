@@ -554,21 +554,27 @@ $("f").addEventListener("change",()=>saveDraft());
 document.addEventListener("click",e=>{if(e.target.closest("#extras .x,#presets,#addExtra,.eq"))setTimeout(saveDraft,0)});
 
 $("sendImg").onclick=async()=>{
+  const btn=$("sendImg");if(btn.disabled)return;
   if(typeof html2canvas!=="function"){toast("אין חיבור לאינטרנט ליצירת תמונה. שלחו טקסט לווצאפ");return}
+  const done=window.ktBusy?ktBusy(btn,"יוצר קבלה…"):(btn.disabled=true,()=>{btn.disabled=false});
   toast("יוצר קבלה…");
-  try{await document.fonts.ready}catch(e){}
-  const el=$("receipt");
-  const canvas=await html2canvas(el,{scale:3,backgroundColor:"#FFFDF8",useCORS:true});
-  const blob=await new Promise(r=>canvas.toBlob(r,"image/png"));
-  const fname=`קבלה-${$("ordno").value||"הזמנה"}.png`;
-  const file=new File([blob],fname,{type:"image/png"});
-  markSent();
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],text:"אישור הזמנה – מעדניית כל טוב. לאישור השיבו מאשר/ת"});toast("");return}
-    catch(e){if(e.name==="AbortError"){toast("");return}}
-  }
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
-  toast("הקבלה נשמרה כתמונה. צרפו אותה בצ'אט של הלקוח בווצאפ");
+  try{
+    try{await document.fonts.ready}catch(e){}
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));   // לצייר את החיווי לפני העבודה הכבדה
+    const canvas=await html2canvas($("receipt"),{scale:3,backgroundColor:"#FFFDF8",useCORS:true});
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/png"));
+    if(!blob||!blob.size){toast("לא הצלחתי ליצור את התמונה. נסו שוב");return}
+    const fname=`קבלה-${$("ordno").value||"הזמנה"}.png`;
+    const file=new File([blob],fname,{type:"image/png"});
+    markSent();
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],text:"אישור הזמנה – מעדניית כל טוב. לאישור השיבו מאשר/ת"});toast("");return}
+      catch(e){if(e.name==="AbortError"){toast("");return}}
+    }
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
+    toast("הקבלה נשמרה כתמונה. צרפו אותה בצ'אט של הלקוח בווצאפ");
+  }catch(e){toast("יצירת הקבלה נכשלה. נסו שוב")}
+  finally{done(true)}
 };
 
 $("ordno").value=nextOrderNo();
@@ -654,23 +660,41 @@ try{const m=/#prefill=([A-Za-z0-9_-]+)/.exec(location.hash);if(m){const p=b64d(m
  $('mn_name').value=p.name||'';$('mn_phone').value=p.phone||'';$('mn_date').value=p.date||'';$('mn_time').value=p.time||'';$('mn_notes').value=p.notes||'';
  $('mn_price').value=p.price||'';$('mn_paid').checked=!!p.paid;(p.items||[]).forEach(i=>addRow(i[0],i[1],i[2]))}}catch(e){}
 if(!$('mn_rows').children.length){addRow();addRow()}
+/* הזמנה ידנית: new → status → pay, עם חיווי לכל שלב. אחרי כשל חלקי לא יוצרים שוב ולא רושמים שוב תשלום */
+let mnJob=null;   // {sig,id,stage:'created'|'printed'|'paid?'|'done'}
 $('mn_go').onclick=async()=>{
+ const btn=$('mn_go');if(btn.disabled)return;
  const L=lines();if(!L.length)return msg('הוסיפו לפחות פריט אחד',false);
  const key=$('mn_key').value.trim();if(!key)return msg('חסר קוד מנהל',false);ls('bon_key',key);
  const price=Number($('mn_price').value)||0,paid=$('mn_paid').checked,when=whenText();
- const id='M'+Date.now().toString(36).toUpperCase();
  const m={name:$('mn_name').value.trim(),phone:$('mn_phone').value.trim(),when,lines:L,notes:$('mn_notes').value.trim(),price,paid};
- const payload=b64e({n:id,m});$('mn_go').disabled=true;msg('שולח…',true);
+ const sig=JSON.stringify(m);
+ if(mnJob&&mnJob.sig!==sig&&mnJob.stage==='done')mnJob=null;
+ if(mnJob&&mnJob.sig!==sig)return msg('⚠ ההזמנה '+mnJob.id+' נוצרה ועדיין לא הושלמה. החזירו את הפרטים כמו שהיו כדי להמשיך, או רעננו את הדף להזמנה חדשה.',false);
+ if(mnJob&&mnJob.stage==='done')return msg('✅ ההזמנה הזו כבר נשלחה ('+mnJob.id+'). להזמנה נוספת – שנו פרטים או רעננו את הדף.',true);
+ if(mnJob&&mnJob.stage==='new?')return msg('⚠ אין אישור שההזמנה '+mnJob.id+' נוצרה. בדקו בגיליון לפני ניסיון נוסף (רענון הדף מאפס).',false);
+ if(mnJob&&mnJob.stage==='paid?')return msg('⚠ ההזמנה '+mnJob.id+': אין אישור לרישום התשלום. בדקו בגיליון לפני רישום חוזר.',false);
+ const done=window.ktBusy?ktBusy(btn):(btn.disabled=true,()=>{btn.disabled=false});
+ const step=t=>{btn.textContent=t;msg(t,true)};
+ let id=mnJob?mnJob.id:'M'+Date.now().toString(36).toUpperCase(),stage=mnJob?mnJob.stage:'';
  try{
-  let r=await call({action:'new',payload,id,type:'event',kind:'הזמנה ידנית',name:m.name||'ידנית',phone:m.phone,when,claimed:price||'',text:['הזמנה ידנית '+id,when,...L,m.notes].filter(Boolean).join('\n'),code:''});
-  if(!r.ok)throw new Error(r.error||'שגיאה ביצירת ההזמנה');
-  r=await call({action:'status',id,key,status:(paid&&!price)?'שולם':'אושר',printer:$('mn_printer').value,verified:price||''});
-  if(!r.ok)throw new Error(r.error||'קוד מנהל שגוי');
-  if(paid&&price){r=await call({action:'pay',id,key,amount:price,via:$('mn_via').value,verified:price||''});
-   if(!r.ok)throw new Error(r.error||'רישום התשלום נכשל')}
+  if(!stage){step('יוצר הזמנה…');const payload=b64e({n:id,m});
+   let r;try{r=await call({action:'new',payload,id,type:'event',kind:'הזמנה ידנית',name:m.name||'ידנית',phone:m.phone,when,claimed:price||'',text:['הזמנה ידנית '+id,when,...L,m.notes].filter(Boolean).join('\n'),code:''})}catch(e){r=null}
+   if(!r){mnJob={sig,id,stage:'new?'};throw new Error('אין אישור שההזמנה '+id+' נוצרה. בדקו בגיליון לפני ניסיון נוסף.')}
+   if(r.ok!==true||!r.id)throw new Error(r.error||'ההזמנה לא נוצרה');
+   id=String(r.id);mnJob={sig,id,stage:'created'};stage='created'}
+  if(stage==='created'){step('שולח להדפסה…');
+   let r;try{r=await call({action:'status',id,key,status:(paid&&!price)?'שולם':'אושר',printer:$('mn_printer').value,verified:price||''})}catch(e){r=null}
+   if(!r||!r.ok)throw new Error('ההזמנה '+id+' נוצרה, אבל השליחה להדפסה נכשלה ('+((r&&r.error)||'אין חיבור')+'). לחיצה נוספת תמשיך מהשלב הזה.');
+   mnJob.stage=stage='printed'}
+  if(stage==='printed'&&paid&&price){step('רושם תשלום…');
+   let r;try{r=await call({action:'pay',id,key,amount:price,via:$('mn_via').value,verified:price||''})}catch(e){r=null}
+   if(!r){mnJob.stage='paid?';throw new Error('ההזמנה '+id+' נשלחה להדפסה, אבל אין אישור לרישום התשלום. בדקו בגיליון לפני רישום חוזר.')}
+   if(!r.ok)throw new Error('ההזמנה '+id+' נשלחה להדפסה, אבל רישום התשלום נכשל ('+(r.error||'')+'). לחיצה נוספת תנסה לרשום שוב.')}
+  mnJob.stage='done';
   msg('✅ נשלח להדפסה · '+id+' · יופיע בקופה תוך כחצי דקה',true);
  }catch(e){msg('❌ '+(e.message||'שגיאת רשת'),false)}
- $('mn_go').disabled=false};
+ finally{done(true,'צור בון ושלח להדפסה')}};
 
 if(/#prefill=|#s_manual/.test(location.hash)){const d=document.getElementById('s_manual');if(d){d.open=true;setTimeout(()=>d.scrollIntoView(),300)}}
 
@@ -679,5 +703,6 @@ if(/#prefill=|#s_manual/.test(location.hash)){const d=document.getElementById('s
 <script>if(/netlify\.app$/.test(location.hostname))document.body.classList.add("nl-badge")</script>
 <!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון, גובר על העיצוב המקורי) -->
 <link rel="stylesheet" href="../theme/theme.css">
+<script src="../theme/kt-feedback.js" defer></script>
 </body>
 </html>

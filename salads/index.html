@@ -310,6 +310,11 @@ $('lgo').onclick=()=>{KEY=$('code').value.trim();if(!KEY)return;$('lerr').textCo
   api({action:'agentBoard'}).then(r=>{if(!r.ok){$('lerr').textContent=r.text||'קוד שגוי';KEY='';return}try{localStorage.setItem('kta_staff',KEY)}catch(e){}$('login').classList.remove('on');render(r)}).catch(()=>$('lerr').textContent='אין חיבור לשרת')};
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('lgo').click()});
 $('refBtn').onclick=load;
+/* חיווי לחיצה: הכפתור שנלחץ מקבל ספינר עד תשובת השרת; בדחייה/ניתוק – חוזר להיות פעיל */
+let ktBtn=null,ktAt=0;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b){ktBtn=b;ktAt=Date.now()}},true);
+const ktApi0=api;api=function(o){const b=Date.now()-ktAt<600?ktBtn:null;ktBtn=null;if(b){b.classList.add('is-busy');b.setAttribute('aria-busy','true')}
+  const off=ok=>{if(!b)return;b.classList.remove('is-busy');b.removeAttribute('aria-busy');if(!ok&&b.isConnected)b.disabled=false};
+  return ktApi0(o).then(r=>{off(r&&r.ok);return r},e=>{off(false);throw e})};
 /* פעולות על כרטיס */
 $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const card=b.closest('.card'),id=card.dataset.id,slot=card.querySelector('.slot');
   if(b.dataset.a==='left'){slot.innerHTML='<div class="inl"><input type="number" min="0" inputmode="numeric" placeholder="כמה נשאר עכשיו?"><button data-a="saveLeft">שמירה</button></div>';slot.querySelector('input').focus();return}
@@ -343,5 +348,6 @@ load();setInterval(load,60000);
 </script>
 <!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון, גובר על העיצוב המקורי) -->
 <link rel="stylesheet" href="../theme/theme.css">
+<script src="../theme/kt-feedback.js" defer></script>
 </body>
 </html>

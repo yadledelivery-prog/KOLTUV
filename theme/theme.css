@@ -37,3 +37,13 @@ html.kt-shabbat {
    .tk, #printArea, #bonPrint  – בון למטבח שמודפס בקופה
    .bon-ui, .bon-srv            – דף אישור ההזמנה של הבעלים (נפתח מהמייל)
    ---------------------------------------------------------------------- */
+
+/* ===== חיווי לחיצה (גלובלי) – ללא השהיה, ללא רטט =====
+   :active נראה מיד בלחיצה · .is-busy = פעולה שמחכה לשרת (ספינר קטן, רוחב הכפתור נשמר) */
+button:not(:disabled):active,a.btn:active,.btn:not(:disabled):active,[role="button"]:active{transform:scale(.97);filter:brightness(.92)}
+:focus-visible{outline:3px solid #f5a623;outline-offset:2px}
+.is-busy{cursor:progress!important;opacity:.88}
+.is-busy::after{content:"";display:inline-block;width:.85em;height:.85em;margin-inline-start:.45em;vertical-align:-.1em;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:kt-spin .7s linear infinite}
+@keyframes kt-spin{to{transform:rotate(360deg)}}
+.kt-open-tip{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;background:#222;color:#fff;padding:10px 16px;border-radius:999px;font:600 15px/1.2 system-ui,Arial;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+@media (prefers-reduced-motion:reduce){button:active,a.btn:active,.btn:active{transform:none}.is-busy::after{animation:none;border-inline-end-color:currentColor;opacity:.55}}

@@ -435,13 +435,15 @@ function showIntakeResult(title,detail,mayRestart){show(LAST+1);$("doneT").textC
 function tryNext(){const s=state(),e=validate(cur,s);if(e){const el=$("err"+cur);el.textContent=e;el.scrollIntoView({behavior:"smooth",block:"center"});return}
   if(cur!==LAST){show(cur+1);return;}
   if(!ORDER_API){showIntakeResult("ההזמנה לא נשלחה","לא ניתן לשלוח באתר כרגע. וואטסאפ מיועד לשאלות ובירורים בלבד.",true);return;}
-  const nb=$("next");if(nb.disabled)return;nb.disabled=true;nb.textContent="שולח…";
+  const nb=$("next");if(nb.disabled)return;
+  if(window.__ktSend&&window.__ktSend!=='rejected'){$("err"+cur).textContent=window.__ktSend==='sending'?"הבקשה בשליחה…":"הבקשה כבר נשלחה. לבדיקה – פנו למעדנייה לפני שליחה נוספת.";return}
+  window.__ktSend='sending';nb.disabled=true;nb.textContent="שולח…";nb.classList.add("is-busy");nb.setAttribute("aria-busy","true");$("err"+cur).textContent="";
   const oid="W"+Date.now().toString().slice(-6),payload=b64e({n:oid,f:formPayload()});
   apiCall({action:"new",type:"event",id:oid,payload,code:bonCode(payload),name:s.name,phone:s.phone,kind:"אירוע – "+s.p.name,
       when:`${fmtDate(s.date)} ${s.time} · ${s.deliv} ${s.supTime}`,claimed:s.est,text:waText(s,oid).replace(/\*/g,"")})
-    .then(r=>{if(!r||r.ok!==true||typeof r.id!=="string"||!r.id.trim())throw r;nb.disabled=false;
+    .then(r=>{if(!r||r.ok!==true||typeof r.id!=="string"||!r.id.trim())throw r;window.__ktSend='saved';nb.classList.remove("is-busy");nb.removeAttribute("aria-busy");nb.disabled=false;
       showIntakeResult("הבקשה נקלטה באתר · מספר "+r.id,"ממתינה לאישור המעדנייה ולתיאום המקדמה.",true);})
-    .catch(r=>{nb.disabled=false;if(r&&r.ok===false){nb.textContent="שליחת בקשת ההזמנה באתר";$("err"+cur).textContent="הבקשה לא נקלטה באתר. אפשר לנסות שוב באתר.";return;}
+    .catch(r=>{nb.disabled=false;nb.classList.remove("is-busy");nb.removeAttribute("aria-busy");window.__ktSend=(r&&r.ok===false)?'rejected':'unknown';if(r&&r.ok===false){nb.textContent="שליחת בקשת ההזמנה באתר";$("err"+cur).textContent="הבקשה לא נקלטה באתר. אפשר לנסות שוב באתר.";return;}
       showIntakeResult("עדיין אין אישור קליטה","פנו למעדנייה לבדיקה לפני שליחה חוזרת. וואטסאפ מיועד לשאלות ובירורים בלבד.",false);});
 }
 $("next").onclick=tryNext;
@@ -562,23 +564,26 @@ function showBon(d){
   $b('bonK').onclick=()=>doPrint(kitchenHtml(status()));
   if(d.oid&&ORDER_API){const key=()=>{const v=$b('srvKey').value.trim();if(v)bonStore('key',v);return v||bonStore('key')||''};
     if(bonStore('key'))$b('srvKey').style.display='none';
-    $b('payBtn').onclick=()=>{const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
+    const bonBusy=(btn,txt)=>{window.__bonBusy=true;const all=[...document.querySelectorAll('.bon-srv button')],was=all.map(x=>x.disabled);all.forEach(x=>x.disabled=true);btn.classList.add('is-busy');btn.setAttribute('aria-busy','true');$b('srvStatus').textContent=txt;
+      return()=>{window.__bonBusy=false;all.forEach((x,i)=>{if(x.isConnected)x.disabled=was[i]});btn.classList.remove('is-busy');btn.removeAttribute('aria-busy')}};
+    $b('payBtn').onclick=()=>{if(window.__bonBusy)return;const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
       const amt=parseFloat($b('payAmt').value);if(!(amt>0)){$b('payAmt').focus();return}
-      $b('payBtn').disabled=true;$b('srvStatus').textContent='שומר תשלום…';
-      apiCall({action:'pay',id:d.oid,key:k,amount:amt,via:$b('payVia').value,verified:d.totalNum}).then(r=>{$b('payBtn').disabled=false;$b('payAmt').value='';showSt(r)}).catch(()=>{$b('payBtn').disabled=false;showSt(null)})};
+      const rel=bonBusy($b('payBtn'),'רושם תשלום…');
+      apiCall({action:'pay',id:d.oid,key:k,amount:amt,via:$b('payVia').value,verified:d.totalNum}).then(r=>{rel();if(r&&r.ok)$b('payAmt').value='';showSt(r)}).catch(()=>{rel();showSt(null);$b('srvStatus').innerHTML+='<br>⚠ לא התקבל אישור לתשלום – בדקו את הסטטוס לפני רישום חוזר'})};
     const showSt=r=>{if(r&&r.ok){window.__curSt=r.status;const tot=r.total||d.totalNum||0,pd=r.paid||0;
       if(pd>0)$b('payLog').textContent=`שולם ${pd} ₪ מתוך ${tot} ₪ · יתרה ${Math.max(0,tot-pd)} ₪`+(r.payments?'\n'+r.payments:'');
       if(!$b('payAmt').value&&tot)$b('payAmt').value=Math.max(0,tot-pd)||'';}$b('srvStatus').innerHTML=r&&r.ok?`סטטוס במערכת: <b>${bonEsc(r.status)}</b>${r.printer?' · מדפסת: '+bonEsc(r.printer):''}${r.printed?' · הודפס '+bonEsc(r.printed):(r.printer&&r.status!=='ממתין'?' · ממתין להדפסה…':'')}`:'⚠ '+bonEsc((r&&r.error)||'אין חיבור לשרת');if(r&&r.error==='קוד מנהל שגוי'){bonStore('key','');$b('srvKey').style.display=''}if(r&&r.error==='הזמנה לא נמצאה'&&!document.getElementById('srvCreate')){const cb=document.createElement('button');cb.id='srvCreate';cb.className='p';cb.textContent='➕ צור את ההזמנה במערכת';cb.style.cssText='width:100%;margin-top:8px';
-      cb.onclick=()=>{cb.disabled=true;cb.textContent='יוצר…';const mv=n=>{const m=d.meta.find(x=>n.test(x[0]));return m?m[1]:''};
+      cb.onclick=()=>{if(window.__bonBusy)return;const rel=bonBusy(cb,'יוצר הזמנה…');const mv=n=>{const m=d.meta.find(x=>n.test(x[0]));return m?m[1]:''};
         const type=/\/shabbat\//.test(location.pathname)?'shabbat':/\/thursday\//.test(location.pathname)?'thursday':'event';
         const P=bonPayload();apiCall({action:'new',type,id:d.oid||d.id,payload:P.raw,code:d.code,name:mv(/לקוח|שם/),phone:mv(/טלפון/),when:mv(/איסוף|משלוח|מועד/),claimed:d.totalNum,text:d.priced,kind:d.kind})
-        .then(x=>{if(!x||!x.ok)throw 0;d.oid=x.id;cb.remove();$b('srvStatus').innerHTML='✅ ההזמנה נוצרה במערכת ('+bonEsc(x.id)+') – עכשיו לחצו "הדפס בקופה"'})
-        .catch(()=>{cb.disabled=false;cb.textContent='➕ צור את ההזמנה במערכת (נסו שוב)'})};
+        .then(x=>{if(!x||!x.ok)throw x||0;rel();d.oid=x.id;cb.remove();$b('srvStatus').innerHTML='✅ ההזמנה נוצרה במערכת ('+bonEsc(x.id)+') – עכשיו לחצו "הדפס בקופה"'})
+        .catch(x=>{rel();if(x&&x.ok===false){$b('srvStatus').textContent='⚠ '+((x&&x.error)||'ההזמנה לא נוצרה');cb.textContent='➕ צור את ההזמנה במערכת (נסו שוב)';return}
+          $b('srvStatus').textContent='בודק אם ההזמנה נקלטה…';apiCall({action:'get',id:d.oid||d.id,key:key()}).then(g=>{if(g&&g.ok){cb.remove();showSt(g)}else{$b('srvStatus').textContent='⚠ אין אישור יצירה. אפשר לנסות שוב.';cb.textContent='➕ צור את ההזמנה במערכת (נסו שוב)'}}).catch(()=>{cb.disabled=true;$b('srvStatus').textContent='⚠ אין חיבור – בדקו בגיליון לפני ניסיון נוסף'})})};
       $b('srvStatus').after(cb)}};
     if(key())apiCall({action:'get',id:d.oid,key:key()}).then(showSt).catch(()=>showSt(null));else $b('srvStatus').textContent='הזינו קוד מנהל כדי לנהל את ההזמנה';
-    document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
-      btn.disabled=true;$b('srvStatus').textContent='שומר…';
-      apiCall({action:'status',id:d.oid,key:k,status:(btn.dataset.pr&&['שולם','שולם חלקית','נאסף'].includes(window.__curSt))?window.__curSt:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{btn.disabled=false;showSt(r);if(r&&r.ok&&btn.dataset.pr){let n=0;clearInterval(window.__stIv);window.__stIv=setInterval(()=>{if(++n>18){clearInterval(window.__stIv);$b('srvStatus').innerHTML+='<br>⚠ עדיין לא הודפס – בדקו שחלון מדפסת המטבח פתוח במחשב הקופה';return}apiCall({action:'get',id:d.oid,key:k}).then(x=>{showSt(x);if(x&&x.printed){clearInterval(window.__stIv);$b('srvStatus').innerHTML+=' ✅'}}).catch(()=>{})},10000)}}).catch(()=>{btn.disabled=false;showSt(null)})});}
+    document.querySelectorAll('.bon-srv [data-st]').forEach(btn=>btn.onclick=()=>{if(window.__bonBusy)return;const k=key();if(!k){$b('srvKey').style.display='';$b('srvKey').focus();$b('srvStatus').innerHTML='<b style="color:#c62828">⚠ הזינו קוד מנהל ואז לחצו שוב</b>';return}
+      const rel=bonBusy(btn,btn.dataset.pr?'שולח להדפסה…':'שומר…');
+      apiCall({action:'status',id:d.oid,key:k,status:(btn.dataset.pr&&['שולם','שולם חלקית','נאסף'].includes(window.__curSt))?window.__curSt:btn.dataset.st,printer:btn.dataset.pr||'',verified:d.totalNum}).then(r=>{rel();showSt(r);if(r&&r.ok&&btn.dataset.pr){let n=0;clearInterval(window.__stIv);window.__stIv=setInterval(()=>{if(++n>18){clearInterval(window.__stIv);$b('srvStatus').innerHTML+='<br>⚠ עדיין לא הודפס – בדקו שחלון מדפסת המטבח פתוח במחשב הקופה';return}apiCall({action:'get',id:d.oid,key:k}).then(x=>{showSt(x);if(x&&x.printed){clearInterval(window.__stIv);$b('srvStatus').innerHTML+=' ✅'}}).catch(()=>{})},10000)}}).catch(()=>{rel();showSt(null)})});}
   $b('bonC').onclick=()=>doPrint(`<pre>${bonEsc(d.priced)}</pre><div class="ft">${bonEsc(status())} · הודפס ${bonEsc(stamp())} · קוד ${bonEsc(d.code)}</div>`);
 }
 function showBonError(){document.body.className='bon-mode';document.body.innerHTML='<div style="max-width:520px;margin:40px auto;background:#fff;padding:20px;border-radius:12px;font-family:Arial;direction:rtl">⚠ הקישור פגום או נערך — לא ניתן לאמת את ההזמנה. בקשו מהלקוח לשלוח שוב מהאתר.</div>'}
@@ -787,6 +792,7 @@ render();
 <!-- ===== סוף סוכן צ'אט ===== -->
 <!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון, גובר על העיצוב המקורי) -->
 <link rel="stylesheet" href="theme/theme.css">
+<script src="theme/kt-feedback.js" defer></script>
 <!-- ===== ליד: התחיל הזמנה ולא סיים ===== -->
 <script>
 (function(){

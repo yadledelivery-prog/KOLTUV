@@ -37,6 +37,7 @@ button.p{background:var(--wine);color:#fff;font-weight:700}
 .tk .ft{margin-top:3mm;border-top:2px solid #000;padding-top:1mm;font-size:.85em;text-align:center}
 .tk .pb{page-break-after:always;break-after:page}
 @media print{body{background:#fff}.ui,#frames{display:none!important}#printArea{display:block}}
+#nowBtn.is-busy{opacity:.8;cursor:progress}#nowBtn.is-busy::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.4em;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:ktsp .7s linear infinite}@keyframes ktsp{to{transform:rotate(360deg)}}
 </style>
 <style id="pageSize">@page{margin:0}</style>
 </head>
@@ -142,7 +143,8 @@ async function poll() {
 // הגדרות
 function loadSet() { const c = cfg(); $('api').value = c.api; $('key').value = c.key; $('when').value = c.when; $('width').value = c.width; $('copies').value = String(c.copies); $('tw').value = ls('tw') || 64; }
 $('saveBtn').onclick = () => { ls('api', $('api').value.trim()); ls('key', $('key').value.trim()); ls('when', $('when').value); ls('width', $('width').value); ls('copies', $('copies').value); ls('tw', $('tw').value); $('setBox').open = false; log('ההגדרות נשמרו'); poll(); };
-$('nowBtn').onclick = poll;
+$('nowBtn').onclick = async () => { const b = $('nowBtn'); if (b.classList.contains('is-busy')) return; b.classList.add('is-busy'); const t = b.textContent; b.textContent = 'בודק…';
+  try { await poll(); } finally { b.classList.remove('is-busy'); b.textContent = t; } };
 $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
 
 /* ===== מסמך פנימי (לא הזמנה): צ'קליסט יומי / טקסט – מגיע מלוח הצוות דרך תור "הדפסות פנימיות" ===== */
