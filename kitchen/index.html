@@ -151,6 +151,10 @@ $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div
 function renderInternal(p) {
   const b = atob(p.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p.length + 3) % 4));
   const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+  if (d.k !== 'checklist') {   // הדפסה נקייה: רק הטקסט (וכותרת אם נכתבה) – בלי כותרת "מסמך פנימי", תאריך או חתימה
+    const t = d.title && d.title !== 'הודעה פנימית' ? `<div style="text-align:center;font-size:1.5em;font-weight:900;line-height:1.25;margin-bottom:2mm">${esc(d.title)}</div>` : '';
+    return t + `<div style="font-size:1.25em;font-weight:700;line-height:1.5;white-space:pre-line">${esc(d.text || '')}</div>`;
+  }
   const head = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:1.5mm;margin-bottom:2mm">
     <div style="font-size:.85em;font-weight:700">כל טוב · מסמך פנימי – לא הזמנה</div>
     <div style="font-size:1.6em;font-weight:900;line-height:1.2">${esc(d.title || '')}</div>
