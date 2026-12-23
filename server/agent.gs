@@ -219,7 +219,7 @@ function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
   if (o && (o.action === 'pending' || o.action === 'printed')) { const pj = kta_printQueue_(o); if (pj) return pj; }   // הדפסות פנימיות לשירות ההדפסה בקופה
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print|PrintFile)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen() });
@@ -229,6 +229,7 @@ function kta_handle(e) {
     if (o.action === 'agentAsk') return kta_json_(kta_askWeb_(String(o.q || '').slice(0, 600), lang, o.page, Array.isArray(o.hist) ? o.hist.slice(-12) : []));
     if (o.action === 'agentMenu') return kta_json_(kta_sendMenuWeb_(o.email, o.name, o.page));
     if (o.action === 'agentLead') return kta_json_(kta_lead_(o));
+    if (o.action === 'agentPrintFile') return kta_json_(kta_printFile_(o));   // עמודי PDF למסך ההדפסה (לפי טוקן אקראי)
     if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users|Print)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
@@ -1527,6 +1528,7 @@ function kta_usersAct_(o) {
 const KTA_PRN_TAB = 'הדפסות פנימיות', KTA_PRN_COLS = ['מזהה', 'נוצר', 'מי', 'סוג', 'כותרת', 'payload', 'יעד', 'סטטוס', 'הודפס'];
 function kta_b64u_(str) { return Utilities.base64EncodeWebSafe(Utilities.newBlob(str).getBytes()).replace(/=+$/, ''); }
 function kta_printAdd_(o) {
+  if (o.kind === 'file') return kta_printAddFile_(o);
   const kind = o.kind === 'text' ? 'text' : 'checklist';
   const now = new Date(), day = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy');
   let title, items = [], text = '';
@@ -1555,6 +1557,7 @@ function kta_printQueue_(o) {
     const r = kta_rows_(sh, 9).find(x => x[0] === String(o.id));
     if (!r) return kta_json_({ ok: false, error: 'מסמך לא נמצא' });
     sh.getRange(r.row, 8, 1, 2).setValues([['הודפס', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]);
+    try { const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(r[5]) + '==='.slice((String(r[5]).length + 3) % 4))).getDataAsString()); if (d.k === 'file') kta_printFileDrop_(d.token); } catch (e) { }
     return kta_json_({ ok: true, id: r[0], printed: 'yes' });
   }
   // pending: תשובת ההזמנות הרגילה של Code.gs + מסמכים פנימיים ממתינים ליעד הזה
@@ -1562,4 +1565,39 @@ function kta_printQueue_(o) {
   if (sh) kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[6] === want).slice(0, 5)
     .forEach(r => base.orders.push({ id: r[0], type: 'internal', payload: r[5], status: '', note: '' }));
   return kta_json_(base);
+}
+
+/* ---- הדפסת PDF / תמונה בקופה: הלוח ממיר כל עמוד לתמונה ברוחב הקופה; כאן נשמרים זמנית (בחלקים) עד ההדפסה ---- */
+const KTA_PFILE_TAB = 'קבצי הדפסה', KTA_PFILE_COLS = ['טוקן', 'עמוד', 'חלק', 'נתונים', 'נוצר'];
+function kta_printAddFile_(o) {
+  const pages = (Array.isArray(o.pages) ? o.pages : []).filter(p => /^data:image\/(png|jpeg);base64,/.test(String(p)));
+  if (!pages.length) return { ok: false, text: 'לא התקבל קובץ להדפסה.' };
+  if (pages.length > 10) return { ok: false, text: 'עד 10 עמודים בהדפסה אחת.' };
+  if (pages.some(p => p.length > 900000)) return { ok: false, text: 'עמוד גדול מדי. נסו קובץ פשוט יותר.' };
+  const title = String(o.title || 'קובץ').replace(/\.pdf$/i, '').slice(0, 60);
+  const sh = kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS);
+  if (kta_rows_(sh, 9).some(r => r[7] === 'ממתין' && r[4] === title)) return { ok: false, text: 'הקובץ הזה כבר בתור להדפסה.' };
+  const token = Utilities.getUuid().replace(/-/g, ''), now = new Date(), ts = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+  const fs = kta_tab_(KTA_PFILE_TAB, KTA_PFILE_COLS), rows = [];
+  pages.forEach((p, i) => { for (let j = 0, k = 0; j < p.length; j += 45000, k++) rows.push([token, i, k, p.slice(j, j + 45000), ts]); });
+  fs.getRange(fs.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+  const id = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
+  const who = String(o.by || KTA_ME || KTA_WHO).slice(0, 30);
+  sh.appendRow([id, ts, who, 'קובץ (' + pages.length + ' עמ\')', title, kta_b64u_(JSON.stringify({ k: 'file', token, title, n: pages.length })), o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+  kta_logRow_('לוח צוות', who, 'הדפסת קובץ', id, title);
+  return { id };
+}
+function kta_printFile_(o) {
+  const token = String(o.token || ''); if (!/^[a-f0-9]{32}$/.test(token)) return { ok: false };
+  const fs = kta_ss_().getSheetByName(KTA_PFILE_TAB); if (!fs || fs.getLastRow() < 2) return { ok: false, text: 'הקובץ לא נמצא (אולי כבר הודפס).' };
+  const v = fs.getRange(2, 1, fs.getLastRow() - 1, 4).getValues().filter(r => r[0] === token);
+  if (!v.length) return { ok: false, text: 'הקובץ לא נמצא (אולי כבר הודפס).' };
+  const pages = [];
+  v.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(r => { pages[r[1]] = (pages[r[1]] || '') + r[3]; });
+  return { ok: true, pages };
+}
+function kta_printFileDrop_(token) {   // אחרי הדפסה – מוחקים את התמונות מהגיליון
+  const fs = kta_ss_().getSheetByName(KTA_PFILE_TAB); if (!fs || fs.getLastRow() < 2) return;
+  const v = fs.getRange(2, 1, fs.getLastRow() - 1, 1).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === token) fs.deleteRow(i + 2);
 }
