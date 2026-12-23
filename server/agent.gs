@@ -1557,7 +1557,7 @@ function kta_printQueue_(o) {
     const r = kta_rows_(sh, 9).find(x => x[0] === String(o.id));
     if (!r) return kta_json_({ ok: false, error: 'מסמך לא נמצא' });
     sh.getRange(r.row, 8, 1, 2).setValues([['הודפס', Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]);
-    try { const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(r[5]) + '==='.slice((String(r[5]).length + 3) % 4))).getDataAsString()); if (d.k === 'file') kta_printFileDrop_(d.token); } catch (e) { }
+    // לא מוחקים כאן את עמודי הקובץ: שירות ההדפסה מסמן printed לפני שהוא טוען ומדפיס (הניקוי ב-kta_printFilesTidy_)
     return kta_json_({ ok: true, id: r[0], printed: 'yes' });
   }
   // pending: תשובת ההזמנות הרגילה של Code.gs + מסמכים פנימיים ממתינים ליעד הזה
@@ -1578,12 +1578,20 @@ function kta_printAddFile_(o) {
   const sh = kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS);
   if (kta_rows_(sh, 9).some(r => r[7] === 'ממתין' && r[4] === title)) return { ok: false, text: 'הקובץ הזה כבר בתור להדפסה.' };
   const token = Utilities.getUuid().replace(/-/g, ''), now = new Date(), ts = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
-  const fs = kta_tab_(KTA_PFILE_TAB, KTA_PFILE_COLS), rows = [];
+  const fs = kta_tab_(KTA_PFILE_TAB, KTA_PFILE_COLS), rows = [], lock = LockService.getScriptLock();
   pages.forEach((p, i) => { for (let j = 0, k = 0; j < p.length; j += 45000, k++) rows.push([token, i, k, p.slice(j, j + 45000), ts]); });
-  fs.getRange(fs.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
   const id = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
   const who = String(o.by || KTA_ME || KTA_WHO).slice(0, 30);
-  sh.appendRow([id, ts, who, 'קובץ (' + pages.length + ' עמ\')', title, kta_b64u_(JSON.stringify({ k: 'file', token, title, n: pages.length })), o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+  if (!lock.tryLock(15000)) return { ok: false, text: 'השרת עסוק. נסו שוב בעוד רגע.' };
+  try {
+    try { kta_printFilesTidy_(fs, sh); } catch (e) { }
+    const first = fs.getLastRow() + 1, need = first + rows.length - 1, max = fs.getMaxRows();
+    if (need > max) fs.insertRowsAfter(max, need - max);
+    fs.getRange(first, 4, rows.length, 1).setNumberFormat('@');   // טקסט: שלא יתפרש כנוסחה
+    fs.getRange(first, 1, rows.length, 5).setValues(rows);
+    SpreadsheetApp.flush();
+    sh.appendRow([id, ts, who, 'קובץ (' + pages.length + ' עמ\')', title, kta_b64u_(JSON.stringify({ k: 'file', token, title, n: pages.length })), o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+  } finally { lock.releaseLock(); }
   kta_logRow_('לוח צוות', who, 'הדפסת קובץ', id, title);
   return { id };
 }
@@ -1596,8 +1604,16 @@ function kta_printFile_(o) {
   v.sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(r => { pages[r[1]] = (pages[r[1]] || '') + r[3]; });
   return { ok: true, pages };
 }
-function kta_printFileDrop_(token) {   // אחרי הדפסה – מוחקים את התמונות מהגיליון
-  const fs = kta_ss_().getSheetByName(KTA_PFILE_TAB); if (!fs || fs.getLastRow() < 2) return;
-  const v = fs.getRange(2, 1, fs.getLastRow() - 1, 1).getValues();
-  for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === token) fs.deleteRow(i + 2);
+function kta_printFilesTidy_(fs, sh) {   // בכל העלאה: משאירים קבצים שממתינים להדפסה ואת 5 האחרונים שסומנו כהודפסו, ומוחקים את הישנים
+  const L = fs.getLastRow(); if (L < 2) return;
+  const files = kta_rows_(sh, 9).map(r => {
+    try { const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(r[5]) + '==='.slice((String(r[5]).length + 3) % 4))).getDataAsString()); return d.k === 'file' ? { token: d.token, wait: r[7] === 'ממתין' } : null; } catch (e) { return null; }
+  }).filter(Boolean);
+  const keep = new Set(files.filter(f => f.wait).concat(files.filter(f => !f.wait).slice(-5)).map(f => f.token));
+  const v = fs.getRange(2, 1, L - 1, 1).getValues();
+  for (let i = v.length - 1; i >= 0; i--) {
+    if (keep.has(v[i][0])) continue;
+    let j = i; while (j > 0 && !keep.has(v[j - 1][0])) j--;
+    fs.deleteRows(j + 2, i - j + 1); i = j;
+  }
 }
