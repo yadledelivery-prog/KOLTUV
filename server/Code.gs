@@ -140,6 +140,7 @@ function newOrder_(o) {
   };
   sh.appendRow(COLS.map(c => row[c] != null ? row[c] : ''));
   try { notify_(id, row, link); } catch (err) { Logger.log(err); }
+  try { if (typeof kta_preNotice_ === 'function') kta_preNotice_(id); } catch (err) { Logger.log(err); }   // פתק מקדים בקופה (agent.gs)
   return { ok: true, id: id };
 }
 

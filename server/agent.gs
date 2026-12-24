@@ -50,6 +50,7 @@ const KTA_CFG = {
 const KTA_SETTINGS = [
   ['קוד צוות', '', 'STAFF_KEY', 'קוד לעובדים – לדף "לוח סלטים" (צפייה והוספת אצוות). שונה מקוד המנהל'],
   ['קוד מזכירות (אינסטינקט)', '', 'SEC_KEY', 'קוד אישי לאינסטינקט: רק היא ומנהל רואים את לשונית "עדכונים" בלוח הצוות (עובדים עם קוד צוות לא רואים)'],
+  ['פתק מקדים בקופה להזמנה מהאתר', 'כן', 'PRE_NOTICE', 'כן/לא. כשנכנסת הזמנה מהאתר – פתק "הודעה מוקדמת בלבד • ממתין לאישור • לא להכין" במדפסת הקופה. הבון הרגיל יוצא כרגיל אחרי אישור'],
   ['קוד מנהל', '', 'ADMIN_KEY', 'סודי! לאישור הזמנות, מדפסת המטבח ופקודות לסוכן (מספרים, 6+ ספרות)'],
   ['שעות פעילות – חורף', '', 'HOURS_W', 'לדוגמה: א׳–ה׳ 8:00–20:00 · שישי 7:00 עד שעתיים לפני כניסת שבת'],
   ['שעות פעילות – קיץ', '', 'HOURS_S', 'מתחלף אוטומטית עם שעון קיץ'],
@@ -1562,8 +1563,11 @@ function kta_printQueue_(o) {
   }
   // pending: תשובת ההזמנות הרגילה של Code.gs + מסמכים פנימיים ממתינים ליעד הזה
   const base = pending_(sheet_(), o), want = o.target === 'a4' ? 'A4' : 'קופה';
-  if (sh) kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[6] === want).slice(0, 5)
-    .forEach(r => base.orders.push({ id: r[0], type: 'internal', payload: r[5], status: '', note: '' }));
+  if (sh) kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[6] === want).slice(0, 5).forEach(r => {
+    const m = String(r[4]).match(/^פתק מקדים · (.+)$/);
+    if (m) { const os = kta_orderStatus_(m[1]); if (os && os !== 'ממתין') { sh.getRange(r.row, 8, 1, 2).setValues([['לא הודפס – ההזמנה כבר ' + os, Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]); return; } }
+    base.orders.push({ id: r[0], type: 'internal', payload: r[5], status: '', note: '' });
+  });
   return kta_json_(base);
 }
 
@@ -1616,4 +1620,27 @@ function kta_printFilesTidy_(fs, sh) {   // בכל העלאה: משאירים ק
     let j = i; while (j > 0 && !keep.has(v[j - 1][0])) j--;
     fs.deleteRows(j + 2, i - j + 1); i = j;
   }
+}
+
+/* ======================= פתק מקדים בקופה להזמנה חדשה מהאתר =======================
+   נקרא מ-newOrder_ (Code.gs) מיד אחרי שמירת ההזמנה ושליחת המייל. פתק אחד בלבד לכל מספר הזמנה, לתור ההדפסות הפנימיות.
+   הנתונים נלקחים מרשומת ההזמנה בגיליון. לא משנה סטטוס/תשלום ולא נוגע בבון הרגיל שיוצא אחרי אישור.
+   אם ההזמנה אושרה/בוטלה לפני שהקופה הדפיסה – הפתק לא מודפס (kta_printQueue_). כיבוי: "הגדרות" → פתק מקדים בקופה = לא. */
+function kta_orderStatus_(id) {
+  try { const sh = sheet_(), r = findRow_(sh, id); return r ? String(sh.getRange(r, C['סטטוס']).getDisplayValue()) : ''; } catch (e) { return ''; }
+}
+function kta_preNotice_(id) {
+  kta_loadSettings_();
+  try { const c = CacheService.getScriptCache(); if (!c.get('kta_set_ok')) { kta_ensureSettingsTab_(); c.put('kta_set_ok', '1', 21600); } } catch (e) { }
+  if (/^לא/.test(String(KTA_CFG.PRE_NOTICE || 'כן').trim())) return;
+  const osh = sheet_(), row = findRow_(osh, id); if (!row) return;
+  const v = osh.getRange(row, 1, 1, COLS.length).getDisplayValues()[0], g = name => String(v[C[name] - 1] || '');
+  if (g('סטטוס') !== 'ממתין') return;
+  const title = 'פתק מקדים · ' + id, sh = kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS);
+  if (kta_rows_(sh, 9).some(r => r[4] === title)) return;                       // אחד בלבד לכל מספר הזמנה
+  const paid = Number(String(g('סכום ששולם')).replace(/[^\d.]/g, '')) > 0;
+  const now = new Date();
+  const d = { k: 'pre', id: id, name: g('שם'), phone: g('טלפון').replace(/^'/, ''), kind: g('סוג'), when: g('מועד'), total: g('סה"כ באתר'), text: g('פרטי ההזמנה').slice(0, 3000), paid: paid, at: Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM HH:mm') };
+  const pid = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
+  sh.appendRow([pid, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), 'אתר', 'פתק מקדים', title, kta_b64u_(JSON.stringify(d)), 'קופה', 'ממתין', '']);
 }
