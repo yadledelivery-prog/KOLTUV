@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b5d4b">
+<title>פתק להדפסה בקופה · כל טוב</title>
+<style>
+:root{--g:#0b5d4b;--line:#d8d2c4;--soft:#6b6b6b;--bad:#c62828}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f4f1ea;color:#222}
+header{background:var(--g);color:#fff;padding:14px 16px}header h1{margin:0;font-size:1.25rem}header .sub{font-size:.85rem;opacity:.85}
+main{max-width:560px;margin:0 auto;padding:12px 12px 120px}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:12px}
+label{display:block;font-weight:800;margin:10px 0 4px}label:first-child{margin-top:0}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:16px}
+textarea{min-height:110px;resize:vertical}
+.go{width:100%;border:0;border-radius:14px;padding:16px;background:var(--g);color:#fff;font-weight:800;font-size:1.2rem;margin-top:10px}
+.go2{background:#eee;color:#333;font-size:1rem;padding:12px}
+.err{color:var(--bad);font-weight:700;min-height:1.2em;margin-top:6px}
+.prev{background:#fff;border:1px dashed #999;margin:8px auto 0;width:302px;max-width:100%;padding:10px 12px;font-weight:700;line-height:1.5;white-space:pre-line}
+.prev .t{text-align:center;font-size:1.35em;font-weight:900;margin-bottom:4px}
+.meta{color:var(--soft);font-size:.88rem}
+.st{background:#fff;border-radius:10px;padding:9px 12px;margin-top:6px;font-size:.93rem}
+#login{position:fixed;inset:0;background:#f4f1ea;display:none;align-items:center;justify-content:center;padding:20px;z-index:9}#login.on{display:flex}
+#login .card{width:100%;max-width:360px;text-align:center}
+.hidden{display:none!important}
+</style>
+<!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון) -->
+<link rel="stylesheet" href="../theme/theme.css">
+<script src="../theme/kt-feedback.js" defer></script>
+</head>
+<body>
+<header><h1>🖨️ פתק להדפסה בקופה</h1><div class="sub" id="sub">כל טוב · פנימי לצוות בלבד</div></header>
+<main>
+  <div class="card">
+    <label for="cName">שם הלקוח</label><input id="cName" maxlength="60" placeholder="למשל: משפחת כהן" autocomplete="off">
+    <label for="cItems">פריטים</label><textarea id="cItems" maxlength="1200" placeholder="שורה לכל פריט&#10;2 ק&quot;ג טשולנט&#10;6 קוגל תפו&quot;א"></textarea>
+    <label for="cNotes">הערות</label><textarea id="cNotes" maxlength="400" style="min-height:60px" placeholder="לא חובה"></textarea>
+  </div>
+  <div class="card">
+    <div style="font-weight:800">כך זה ייראה בקופה</div>
+    <div class="prev" id="prev"></div>
+    <div class="err" id="err"></div>
+    <button class="go" id="send">🖨️ הדפסה בקופה</button>
+    <button class="go go2" id="clear">פתק חדש</button>
+    <div class="meta" style="margin-top:8px">זה רק פתק להדפסה. לא נוצרת הזמנה ולא בון.</div>
+  </div>
+  <div id="sts"></div>
+  <div class="meta" style="text-align:center;margin-top:14px"><a href="../salads/?tab=shift">לוח הצוות</a> · PDF ותמונות מודפסים מלשונית "✅ משמרת"</div>
+</main>
+<div id="login"><div class="card"><h2 style="margin:0 0 10px;color:var(--g)">כניסה</h2><label for="code" style="text-align:right">הקוד האישי שלך</label>
+  <input id="code" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="lerr"></div><button class="go" id="lgo">כניסה</button></div></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec';
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let KEY=LS.get('kta_staff')||LS.get('bon_key')||'',ME='';
+function api(o){o.key=KEY;const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  return fetch(API,{method:'POST',body:JSON.stringify(o),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))}
+/* טיוטה נשמרת במכשיר – לא הולכת לאיבוד ברענון */
+['cName','cItems','cNotes'].forEach(i=>{$(i).value=LS.get('ktp_'+i)||'';$(i).addEventListener('input',()=>{LS.set('ktp_'+i,$(i).value);prev()})});
+function note(){const n=$('cName').value.trim(),items=$('cItems').value.split('\n').map(s=>s.trim()).filter(Boolean),no=$('cNotes').value.trim();
+  return {title:n||'פתק',text:items.join('\n')+(no?(items.length?'\n\n':'')+'הערות: '+no:'')}}
+function prev(){const x=note();$('prev').innerHTML='<div class="t">'+esc(x.title)+'</div>'+(esc(x.text)||'<span class="meta">כתבו פריטים…</span>')}
+function showSts(list){$('sts').innerHTML=(list||[]).slice(0,3).map(p=>'<div class="st"><b>'+(p.status==='הודפס'?'✅ הודפס':'⏳ נשלח למדפסת…')+'</b> · '+esc(p.title)+' · '+esc(p.at)+'</div>').join('')}
+function ok(r){ME=r.me||'';$('sub').textContent=(ME?'שלום '+ME+' · ':'')+'כל טוב · פנימי לצוות בלבד';$('login').classList.remove('on');showSts(r.prints)}
+function load(){if(!KEY){$('login').classList.add('on');return}
+  api({action:'agentBoard'}).then(r=>{if(r.auth===false||!r.ok){KEY='';LS.set('kta_staff',null);$('lerr').textContent=r.text||'';$('login').classList.add('on');return}ok(r)}).catch(()=>{})}
+$('lgo').onclick=()=>{const k=$('code').value.trim();if(!k)return;KEY=k;$('lerr').textContent='';
+  api({action:'agentBoard'}).then(r=>{if(!r.ok){KEY='';$('lerr').textContent=r.text||'קוד שגוי';return}LS.set('kta_staff',KEY);ok(r)}).catch(()=>$('lerr').textContent='אין חיבור – נסו שוב')};
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('lgo').click()});
+$('send').onclick=()=>{const b=$('send');if(b.disabled)return;const x=note();if(!x.text){$('err').textContent='כתבו לפחות פריט אחד';return}$('err').textContent='';
+  const done=window.ktBusy?ktBusy(b,'שולח לקופה…'):(b.disabled=true,()=>{b.disabled=false});
+  api({action:'agentPrint',kind:'text',title:x.title,text:x.text,by:ME}).then(r=>{if(r.auth===false){done(true);$('login').classList.add('on');return}
+    if(!r.ok){done(true);$('err').textContent=r.text||'לא נשלח';return}
+    done(true,'✔ נשלח – פתק נוסף?');showSts(r.prints);setTimeout(()=>{b.textContent='🖨️ הדפסה בקופה'},4000);
+    let n=0;const t=setInterval(()=>{if(++n>12)return clearInterval(t);api({action:'agentBoard'}).then(y=>{if(y.ok){showSts(y.prints);if(!(y.prints||[]).some(p=>p.status==='ממתין'))clearInterval(t)}}).catch(()=>{})},10000)})
+  .catch(()=>{done(true);$('err').textContent='אין אישור שהפתק נשלח. בדקו ברשימה למטה לפני שליחה חוזרת.';load()})};
+$('clear').onclick=()=>{['cName','cItems','cNotes'].forEach(i=>{$(i).value='';LS.set('ktp_'+i,null)});prev();$('cName').focus()};
+prev();load();
+</script>
+</body>
+</html>
