@@ -29,6 +29,8 @@ textarea{min-height:110px;resize:vertical}
 <!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון) -->
 <link rel="stylesheet" href="../theme/theme.css">
 <script src="../theme/kt-feedback.js" defer></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <header><h1>🖨️ פתק להדפסה בקופה</h1><div class="sub" id="sub">כל טוב · פנימי לצוות בלבד</div></header>
@@ -80,5 +82,6 @@ $('send').onclick=()=>{const b=$('send');if(b.disabled)return;const x=note();if(
 $('clear').onclick=()=>{['cName','cItems','cNotes'].forEach(i=>{$(i).value='';LS.set('ktp_'+i,null)});prev();$('cName').focus()};
 prev();load();
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
