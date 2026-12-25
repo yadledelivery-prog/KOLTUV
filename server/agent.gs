@@ -56,6 +56,7 @@ const KTA_SETTINGS = [
   ['תקרת סלטים לאתר', '4', 'STOCK_SALAD_CAP', 'מכל סוג וגודל: חצי מהכמות שיוצרה במחזור (מעוגל למטה), עד התקרה'],
   ['תקרת פריטים בבירור', '5', 'STOCK_CALL_CAP', 'פריטים שמחייבים שיחה לפני הזמנה – תקרה לכל פריט (לא מלאי מובטח)'],
   ['תזכורת חוזרת למשימה (דקות)', '30', 'TASK_REMIND', 'אם משימה לא סומנה כבוצעה – תזכורת נוספת אחרי X דקות, ודב מקבל הודעה'],
+  ['הדפסת הזמנות SpareEat', 'כן', 'SPAREEAT_PRINT', 'כן/לא. מייל מ-orders@spareeat.com → פתק בקופה (פעם אחת לכל הזמנה)'],
   ['קוד מנהל', '', 'ADMIN_KEY', 'סודי! לאישור הזמנות, מדפסת המטבח ופקודות לסוכן (מספרים, 6+ ספרות)'],
   ['שעות פעילות – חורף', '', 'HOURS_W', 'לדוגמה: א׳–ה׳ 8:00–20:00 · שישי 7:00 עד שעתיים לפני כניסת שבת'],
   ['שעות פעילות – קיץ', '', 'HOURS_S', 'מתחלף אוטומטית עם שעון קיץ'],
@@ -105,7 +106,7 @@ function kta_loadSettings_() {
   }
   const summer = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'Z') === '+0300';
   KTA_CFG.HOURS = (summer ? map.HOURS_S || map.HOURS_W : map.HOURS_W || map.HOURS_S) || '';
-  ['SHABBAT_DEADLINE', 'DELIVERY', 'SHABBAT_PRICES', 'EVENT_PRICES', 'ADDRESS', 'PHONE', 'WAZE', 'MENU_PDF_SHABBAT', 'MENU_PDF_EVENT', 'PRE_NOTICE', 'STOCK_MODE', 'STOCK_FRI_CLOSE', 'STOCK_SALAD_CAP', 'STOCK_CALL_CAP', 'TASK_REMIND'].forEach(k => { KTA_CFG[k] = map[k] || (/^(PRE_NOTICE|STOCK_)/.test(k) ? '' : KTA_CFG[k]); });
+  ['SHABBAT_DEADLINE', 'DELIVERY', 'SHABBAT_PRICES', 'EVENT_PRICES', 'ADDRESS', 'PHONE', 'WAZE', 'MENU_PDF_SHABBAT', 'MENU_PDF_EVENT', 'PRE_NOTICE', 'STOCK_MODE', 'STOCK_FRI_CLOSE', 'STOCK_SALAD_CAP', 'STOCK_CALL_CAP', 'TASK_REMIND', 'SPAREEAT_PRINT'].forEach(k => { KTA_CFG[k] = map[k] || (/^(PRE_NOTICE|STOCK_)/.test(k) ? '' : KTA_CFG[k]); });
   if (map.EMAIL_DAILY_CAP) KTA_CFG.EMAIL_DAILY_CAP = Number(map.EMAIL_DAILY_CAP) || KTA_CFG.EMAIL_DAILY_CAP;
   KTA_CFG.EMAIL_ON = !/^(לא|no|false|0)$/i.test(map.EMAIL_ON || 'כן');
   KTA_CFG.ADMIN_KEY = map.ADMIN_KEY || '';
@@ -315,6 +316,7 @@ function kta_processInbox() {
   kta_loadSettings_();
   kta_leadNotify_();   // לידים מהאתר שלא הזמינו תוך 20 דקות
   try { kta_taskTick_(); } catch (e) { }   // תזכורות משימות
+  try { kta_spareEat_(); } catch (e) { kta_logRow_('מייל', 'SpareEat', 'שגיאה', String(e), ''); }   // הזמנות SpareEat → הדפסה בקופה
   if (!KTA_CFG.EMAIL_ON) return;
   // מנעול נפרד (לא נוגע במנעול של שרת ההזמנות, כדי לא לעכב הזמנות)
   const mc = CacheService.getScriptCache();
@@ -1832,3 +1834,34 @@ function kta_taskTick_() {   // תזכורת בזמן היעד, ותזכורת �
     subject: '⏰ ' + late.length + ' משימות לא בוצעו בזמן', body: late.join('\n') + '\n\n' + KTA_BOARD_URL + '?tab=tasks' }); } catch (e) { }
 }
 function kta_push_(to, title, body, tag) { return false; }   // התראות לטלפון – יחובר אחרי הקמת Firebase
+
+/* ======================= SpareEat: מייל הזמנה → פתק בקופה =======================
+   כל 5 דקות (טריגר המייל): מיילים מ-orders@spareeat.com מהיומיים האחרונים שעוד לא סומנו → קוראים מספר הזמנה, לקוח, כמות סלים,
+   מחיר ושעת איסוף → פתק בתור ההדפסות הפנימיות + שורה בלשונית "SpareEat". פעם אחת לכל מספר הזמנה (תווית + בדיקה בלשונית).
+   לא נכנס ללשונית ההזמנות ולא נוגע בתשלומים. כיבוי: "הגדרות" → הדפסת הזמנות SpareEat = לא. */
+const KTA_SPARE_TAB = 'SpareEat', KTA_SPARE_COLS = ['נקלט', 'מס׳ הזמנה', 'לקוח', 'סלים', 'מחיר', 'איסוף', 'הדפסה', 'מייל'];
+function kta_spareParse_(body) {
+  const t = String(body || '').replace(/\u200f|\u200e|\u202a|\u202c/g, '').replace(/\r/g, '');
+  const g = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
+  return { id: g(/מספר הזמנה:\s*#?(\d{4,})/) || g(/אישור הזמנה\s*#(\d{4,})/), name: g(/לקוח:\s*([^\n]+)/), qty: g(/כמות סלים:\s*(\d+)/),
+    price: g(/מחיר:\s*([\d.,]+)/), pickup: g(/(?:תאריך וזמן איסוף|זמן איסוף):\s*([^\n]+(?:\n\s*\d{1,2}:\d\d)?)/).replace(/\s*\n\s*/g, ' '), biz: g(/עסק:\s*([^\n]+)/) };
+}
+function kta_spareEat_() {
+  if (/^לא/.test(String(KTA_CFG.SPAREEAT_PRINT || 'כן').trim())) return;
+  const label = GmailApp.getUserLabelByName('SpareEat-הודפס') || GmailApp.createLabel('SpareEat-הודפס');
+  const threads = GmailApp.search('from:orders@spareeat.com newer_than:2d -label:SpareEat-הודפס', 0, 20); if (!threads.length) return;
+  const sh = kta_tab_(KTA_SPARE_TAB, KTA_SPARE_COLS), seen = new Set(kta_rows_(sh, 8).map(r => String(r[1])));
+  threads.forEach(th => {
+    th.getMessages().forEach(m => {
+      if (!/spareeat\.com/i.test(m.getFrom())) return;
+      const d = kta_spareParse_(m.getPlainBody()); if (!d.id) return;
+      if (seen.has(d.id)) return; seen.add(d.id);
+      const now = new Date(), ts = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+      const text = ['לקוח: ' + (d.name || '—'), 'סלי הפתעה: ' + (d.qty || '1'), d.price ? 'מחיר: ' + d.price + ' ₪' : '', d.pickup ? 'איסוף: ' + d.pickup : '', '', 'הלקוח מגיע עם האפליקציה לאישור האיסוף.'].filter((x, i) => x || i === 4).join('\n');
+      const pid = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
+      kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS).appendRow([pid, ts, 'SpareEat', 'טקסט', 'SpareEat · הזמנה ' + d.id, kta_b64u_(JSON.stringify({ k: 'text', title: '🧺 SpareEat · הזמנה ' + d.id, text })), 'קופה', 'ממתין', '']);
+      sh.appendRow([ts, "'" + d.id, d.name, d.qty, d.price, d.pickup, pid, m.getId()]);
+    });
+    th.addLabel(label);
+  });
+}
