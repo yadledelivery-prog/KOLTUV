@@ -385,7 +385,7 @@ const SHOP_WHATSAPP = "972525716969";
 // ===== שעת סגירת הזמנות לשבת הקרובה — ניתן לערוך בקלות =====
 // יום בשבוע: 0=ראשון, 1=שני, 2=שלישי, 3=רביעי, 4=חמישי, 5=שישי, 6=שבת
 const ORDER_CUTOFF_DAY = 4;   // חמישי
-const ORDER_CUTOFF_HOUR = 12; // 12:00 בצהריים (פורמט 24 שעות)
+const ORDER_CUTOFF_HOUR = 16; // 16:00 (פורמט 24 שעות) – לפי שעון ישראל, לא לפי שעון המכשיר. השרת בודק את אותו הכלל
 // ============================================================
 
 /* ===================== תפריט — ניתן לערוך כאן ===================== */
@@ -502,6 +502,10 @@ const ALC_CHOLENT = [
   // פריטים פנימיים (hidden) – לא מוצגים ללקוחות, רק להזמנות שהבעלים רושם בעצמו
   {id:'yaptzuk', name:"יאפצ'וק", price:0, unitType:'unit', unitLabel:'מנה', hidden:true},
   {id:'beef_slice', name:'פרוסת בקר', price:0, unitType:'unit', unitLabel:'פרוסה', hidden:true},
+  /* סירי חמין בשרי מוכנים – רק בתפריט המלאי (/friday/). 75 ₪ לק"ג נטו, כחצי ק"ג לסועד. נפח הסיר אינו המשקל שנמכר */
+  {id:'pot2', name:'סיר חמין בשרי 2 ליטר (כ-2 ק"ג נטו · כ-4 סועדים)', price:150, unitType:'unit', unitLabel:'סיר', hidden:true},
+  {id:'pot4', name:'סיר חמין בשרי 4 ליטר (כ-4 ק"ג נטו · כ-8 סועדים)', price:300, unitType:'unit', unitLabel:'סיר', hidden:true},
+  {id:'pot75', name:'סיר חמין בשרי 7.5 ליטר (7 ק"ג נטו · כ-14 סועדים)', price:525, unitType:'unit', unitLabel:'סיר', hidden:true},
   {id:'schnitzel_extra', name:'שניצלים', price100:SCHNITZEL_PRICE100, weights:SCHNITZEL_WEIGHTS},
 ];
 
@@ -1473,19 +1477,22 @@ function setVariant(id, val){
   if(state.third===id) state.thirdVariant[id]=val;
 }
 
+function ilNow(){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',weekday:'short',hour:'2-digit',minute:'2-digit',year:'numeric',month:'2-digit',day:'2-digit',hour12:false}).formatToParts(new Date()),g=t=>(p.find(x=>x.type===t)||{}).value;
+  return {day:{Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[g('weekday')],hour:+g('hour')%24,date:g('year')+'-'+g('month')+'-'+g('day')}}catch(e){const n=new Date();return {day:n.getDay(),hour:n.getHours(),date:n.toISOString().slice(0,10)}}}
 function isOrderingClosed(){
   if(state.orderDate) return false;
-  const now = new Date();
-  const day = now.getDay();
-  const hour = now.getHours();
+  const il = ilNow();
+  const day = il.day;
+  const hour = il.hour;
   if(day > ORDER_CUTOFF_DAY && day <= 6) return true;
   if(day === ORDER_CUTOFF_DAY && hour >= ORDER_CUTOFF_HOUR) return true;
   return false;
 }
 
-function minOrderDateStr(){
-  const d = new Date();
-  d.setDate(d.getDate()+1);
+function minOrderDateStr(){   // אחרי הסגירה: רק משבת הבאה והלאה (השרת דוחה את השבת הקרובה)
+  const il=ilNow(),d=new Date(il.date+'T12:00:00Z');
+  const closed=(il.day===4&&il.hour>=ORDER_CUTOFF_HOUR)||il.day===5||il.day===6;
+  d.setUTCDate(d.getUTCDate()+(closed?(7-il.day):1));
   return d.toISOString().slice(0,10);
 }
 
@@ -1532,6 +1539,7 @@ function closedScreenHtml(){
     <h2 class="step-title">${tpl.title}</h2>
     <p class="step-sub">${tpl.sub}</p>
     <div class="callout"><a href="tel:${SHOP_PHONE}">${SHOP_PHONE}</a></div>
+    <a class="btn btn-primary" href="../friday/" data-kt-open="${tui('פותח תפריט…')}" style="display:block;margin-top:14px;width:100%;text-align:center;text-decoration:none;box-sizing:border-box">🛒 ${tui('תפריט שישי – מה שיש במלאי בחנות')}</a>
     ${!state.showDatePicker ? `
       <button class="btn btn-secondary" style="margin-top:14px;width:100%;" onclick="toggleDatePicker()">${tpl.other}</button>
     ` : `
@@ -2594,6 +2602,8 @@ async function sendOrderServer(){const b=document.getElementById('srvSend');if(!
     logSubmission('נשלח למערכת',total,window.__receiptText);
   }else if(r&&r.ok===false){
     window.__ktSend.st='rejected';b.classList.remove('is-busy');b.removeAttribute('aria-busy');
+    if(r.error==='closed_shabbat'){b.hidden=true;b.style.display='none';const el=document.getElementById('orderIntakeStatus');if(el){el.hidden=false;
+      el.innerHTML=`<b>${tui('ההזמנות לשבת הקרובה נסגרו. ההזמנה לא נשלחה.')}</b><br><a class="btn btn-primary" href="../friday/" style="display:inline-block;margin-top:8px;text-decoration:none">🛒 ${tui('תפריט שישי – מה שיש במלאי בחנות')}</a>`}return}
     showOrderIntakeStatus('rejected');b.disabled=false;b.textContent=tui('שליחת ההזמנה');
   }else{
     window.__ktSend.st='unknown';b.classList.remove('is-busy');b.removeAttribute('aria-busy');

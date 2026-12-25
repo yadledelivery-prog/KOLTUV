@@ -274,6 +274,17 @@ function renderShift(r){const sh=r.shift,v=$('shiftView'),bar=$('shiftBar');
   else h+='<div class="startBox"><div class="err" id="shErr"></div><button class="bigGo" id="shStart" style="margin-top:0">🟢 התחלתי משמרת</button><div class="meta" style="margin-top:8px">בסוף המשמרת – צ\'קליסט סגירה כאן</div></div>';
   const others=sh.open.filter(x=>x!==cur&&x!==mine);
   if(others.length)h+='<div class="sec">משמרות פתוחות</div>'+others.map(x=>'<div class="oth"><span>'+esc(x.by)+' · מ-'+esc(x.start)+' ('+esc(x.date)+')</span><button data-closeother="'+esc(x.id)+'">סגירה במקומו</button></div>').join('');
+  if(r.stock&&r.stock.items){const S=r.stock,grp=k=>S.items.filter(x=>x.kind===k);
+    const row=x=>'<div class="shr" style="display:flex;align-items:center;gap:8px'+(x.on?'':';opacity:.5')+'"><span style="flex:1"><b>'+esc(x.name)+'</b><br><span class="meta">'+(x.kind==='סלט'?'יוצר '+x.produced+' · לאתר '+x.alloc:x.kind==='סיר'?'מלאי '+(x.stock||0):'תקרה '+x.alloc)+' · נמכר באתר '+x.sold+(x.store?' · בחנות '+x.store:'')+'</span></span><b style="font-size:1.2em;min-width:28px;text-align:center">'+x.left+'</b>'+
+      (x.kind==='סיר'?'<input type="number" min="0" inputmode="numeric" value="'+esc(x.stock||0)+'" data-stk="'+esc(x.key)+'" style="width:58px;border:1px solid var(--line);border-radius:8px;padding:6px">':'')+
+      (x.left>0?'<button class="ub" data-store="'+esc(x.key)+'" title="נמכר בחנות">−1</button>':'')+'</div>';
+    h+='<div class="sec">📦 מלאי שישי לאתר · '+(S.open?'<span style="color:#2e7d32">פתוח</span>':'<span style="color:var(--bad)">סגור</span>')+'</div>'+
+      '<div class="srow" style="flex-wrap:wrap;gap:6px">'+['אוטומטי','פתוח','סגור'].map(m=>'<button class="ub" data-smode="'+m+'" style="'+(S.mode===m?'background:var(--g);color:#fff':'')+'">'+m+'</button>').join('')+
+      '<span class="meta" style="align-self:center">סגירה בשישי</span><input id="stClose" value="'+esc(S.close)+'" maxlength="5" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center"><button class="ub" id="stCloseGo">שמירה</button></div>'+
+      '<div class="meta" style="margin:4px 2px">אוטומטי = פתוח מחמישי 16:00 עד שעת הסגירה בשישי. "−1" = נמכר בחנות. סירים: מזינים כמה מוכנים.</div>'+
+      (grp('סיר').length?'<div class="meta" style="margin-top:6px;font-weight:800">🍲 סירי חמין</div>'+grp('סיר').map(row).join(''):'')+
+      (grp('סלט').length?'<div class="meta" style="margin-top:6px;font-weight:800">🥗 סלטים (חצי מהייצור, עד התקרה)</div>'+grp('סלט').map(row).join(''):'<div class="meta">אין סלטים שיוצרו השבוע.</div>')+
+      '<details class="closeBox"><summary style="font-weight:800;cursor:pointer">🍗 פריטים בבירור ('+grp('בירור').length+')</summary>'+grp('בירור').map(row).join('')+'</details>'}
   if(Array.isArray(r.prints)){const ago=t=>{const m=String(t||'').match(/(\d+)\.(\d+)\.(\d{4}) (\d+):(\d+)/);return m?(Date.now()-new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]))/60000:0};
     h+='<div class="sec">🖨️ הדפסה במדפסת הקופה · <a href="../print/" style="color:var(--g)">📝 פתק ללקוח</a></div><button class="bigGo" id="prChk" style="margin-top:0;background:#37474f">🖨️ הדפס צ\'קליסט להיום</button>'+
       '<details class="closeBox"><summary style="font-weight:800;cursor:pointer">🧾 הדפסה נקייה – רק הטקסט שלכם</summary><input id="prTitle" maxlength="60" placeholder="כותרת (לא חובה)" style="margin-top:8px"><textarea id="prText" maxlength="1500" placeholder="מה להדפיס…" style="margin-top:8px"></textarea><button class="bigGo" id="prTxt" style="background:#37474f">🖨️ הדפסה</button></details>'+
@@ -309,10 +320,13 @@ $('shiftView').addEventListener('change',async e=>{if(e.target.id!=='prFile')ret
     ktFile={name:f.name,pages};pv.innerHTML=pages.map(s=>'<img src="'+s+'" style="height:150px;border:1px solid var(--line);border-radius:6px;background:#fff">').join('');
     go.textContent='🖨️ הדפסה ('+pages.length+(pages.length>1?' עמודים':' עמוד')+')';go.classList.remove('hidden');
   }catch(err){pv.innerHTML='';$('prErr').textContent=err.message||'לא הצלחתי לקרוא את הקובץ'}});
+$('shiftView').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.stk;if(!k)return;api({action:'agentStockAdj',item:k,op:'stock',n:Number(e.target.value)||0}).then(r=>{if(!r.ok)return toast(r.text||'שגיאה');render(r);toast('✔ מלאי הסירים עודכן')}).catch(()=>toast('אין חיבור'))});
 $('shiftView').addEventListener('input',e=>{if(e.target.id==='shIssue'){const id=closingId||LS.get('kta_shift');if(id)LS.set('kta_issue_'+id,e.target.value)}});
 $('shiftView').addEventListener('click',e=>{const c=e.target.closest('.chk');const sh=last&&last.shift;if(!sh)return;
   if(c){const id=closingId||LS.get('kta_shift');const t=ticks(id),it=c.dataset.it,i=t.indexOf(it);i<0?t.push(it):t.splice(i,1);LS.set('kta_ticks_'+id,JSON.stringify(t));const iss=$('shIssue')&&$('shIssue').value;renderShift(last);return}
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.store||b.dataset.smode||b.id==='stCloseGo'){const q=b.dataset.store?{action:'agentStockAdj',item:b.dataset.store,op:'store',n:1}:b.dataset.smode?{action:'agentStockMode',mode:b.dataset.smode}:{action:'agentStockMode',close:$('stClose').value.trim()};
+    if(q.close!=null&&!/^\d{1,2}:\d\d$/.test(q.close))return toast('שעה בפורמט 11:00');b.disabled=true;api(q).then(r=>{b.disabled=false;if(!r.ok)return toast(r.text||'שגיאה');render(r);toast('✔ עודכן')}).catch(()=>{b.disabled=false;toast('אין חיבור')});return}
   if(b.id==='prPdf'){if(!ktFile||!ktFile.pages.length)return;b.disabled=true;
     api({action:'agentPrint',kind:'file',title:ktFile.name,pages:ktFile.pages,by:by()}).then(r=>{b.disabled=false;if(!r.ok){$('prErr').textContent=r.text||'שגיאה';return}ktFile=null;render(r);toast('🖨️ הקובץ נשלח למדפסת הקופה');
       let n=0;const t=setInterval(()=>{if(++n>12){clearInterval(t);return}api({action:'agentBoard'}).then(x=>{if(x.ok){render(x);if(!(x.prints||[]).some(p=>p.status==='ממתין'))clearInterval(t)}}).catch(()=>{})},10000)}).catch(()=>{b.disabled=false;$('prErr').textContent='לא נשלח – אין חיבור'});return}

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6b1a22">
+<title>תפריט שישי מהמלאי · כל טוב – מכל טוב</title>
+<style>
+:root{--brand:#6b1a22;--g:#0b5d4b;--line:#e3dccd;--soft:#6b6b6b;--bad:#c62828;--bg:#f7f3ea}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:#222}
+header{background:var(--brand);color:#fff;padding:16px}header h1{margin:0;font-size:1.35rem}header p{margin:4px 0 0;opacity:.9;font-size:.92rem}
+main{max-width:620px;margin:0 auto;padding:12px 12px 140px}
+.sec{font-weight:900;font-size:1.1rem;margin:18px 4px 8px;color:var(--brand)}
+.note{background:#fff7e0;border:1px solid #f0d58a;border-radius:12px;padding:10px 12px;font-size:.93rem;line-height:1.45;margin:6px 0}
+.note b{color:#8a5a00}
+.it{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.it img.thumb{width:58px;height:58px;border-radius:10px;object-fit:cover;flex:none}
+.it .nm{flex:1;min-width:0}.it .nm b{display:block;line-height:1.3}.it .nm span{font-size:.85rem;color:var(--soft)}
+.it.out{opacity:.5}
+.q{display:flex;align-items:center;gap:6px;flex:none}.q button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.25rem;font-weight:800}
+.q b{min-width:20px;text-align:center}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:10px}
+label{display:block;font-weight:800;margin:10px 0 4px}input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:16px}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.call{display:inline-block;background:var(--g);color:#fff;text-decoration:none;border-radius:10px;padding:9px 14px;font-weight:800;margin-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;z-index:5}
+.bar .tot{flex:1;font-weight:900;font-size:1.1rem}.bar button{border:0;border-radius:12px;padding:13px 18px;background:var(--brand);color:#fff;font-weight:800;font-size:1.05rem}
+.go{width:100%;border:0;border-radius:14px;padding:16px;background:var(--brand);color:#fff;font-weight:800;font-size:1.15rem;margin-top:12px}
+.err{color:var(--bad);font-weight:700;margin-top:8px;min-height:1.2em}
+.st{background:#fff;border-radius:14px;padding:16px;margin-top:12px;line-height:1.5}
+.sum div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.hidden{display:none!important}
+#loading{text-align:center;padding:40px 10px;color:var(--soft)}
+</style>
+<!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון) -->
+<link rel="stylesheet" href="../theme/theme.css">
+<script src="../theme/kt-feedback.js" defer></script>
+</head>
+<body>
+<header><h1>🛒 תפריט שישי · מהמלאי בחנות</h1><p>אוכל מוכן לשבת ממה שיש עכשיו בחנות · כל טוב – מכל טוב, טבריה</p></header>
+<main>
+  <div id="loading">טוען את מה שיש במלאי…</div>
+  <div id="closed" class="st hidden"></div>
+  <div id="menu" class="hidden"></div>
+  <div id="form" class="hidden">
+    <div class="sec">הפרטים שלכם</div>
+    <div class="card">
+      <label for="fName">שם</label><input id="fName" maxlength="60" autocomplete="name">
+      <label for="fPhone">טלפון</label><input id="fPhone" type="tel" maxlength="20" autocomplete="tel" inputmode="tel">
+      <label>איסוף או משלוח</label><div class="seg"><button id="fPick" class="on">איסוף מהחנות</button><button id="fDel">משלוח (+50 ₪)</button></div>
+      <div id="fAddrBox" class="hidden"><label for="fAddr">כתובת למשלוח</label><input id="fAddr" maxlength="120" autocomplete="street-address"></div>
+      <label for="fNotes">הערות</label><textarea id="fNotes" maxlength="400" style="min-height:60px"></textarea>
+    </div>
+    <div class="sec">סיכום</div>
+    <div class="card sum" id="sum"></div>
+    <div id="callNote"></div>
+    <div class="err" id="err" role="status"></div>
+    <button class="go" id="send">שליחת ההזמנה</button>
+    <div style="font-size:.85rem;color:var(--soft);margin-top:8px">ההזמנה נכנסת לתוקף רק לאחר אישור טלפוני והסדרת תשלום מולנו.</div>
+  </div>
+  <div id="done" class="st hidden"></div>
+</main>
+<div class="bar hidden" id="bar"><div class="tot" id="barTot">0 ₪</div><button id="barGo">לסיכום ←</button></div>
+<iframe id="menuSrc" src="../shabbat/?embed=1" title="" aria-hidden="true" tabindex="-1" style="position:fixed;bottom:0;left:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;visibility:hidden"></iframe>
+<script>
+/* תפריט המלאי. מחירים, שמות ותמונות נלקחים מדף השבת (iframe נסתר) – כדי שהחישוב, דף האימות והבון יהיו זהים להזמנה רגילה.
+   כמה יש = מהשרת (agentStock). השליחה: agentStockOrder – השרת בודק מלאי, מפחית פעם אחת ויוצר הזמנה רגילה (ממתינה לאישור). */
+const API='https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec';
+const SHOP_TEL='0525716969',CALL_TXT='המלאי לא מובטח. חובה להתקשר לחנות ולוודא זמינות לפני שמזמינים.';
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const post=(o,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||25000);return fetch(API,{method:'POST',body:JSON.stringify(o),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))};
+let W=null,CAT={},STOCK=[],cart={},fulfil='pickup',sending=false;
+function frameReady(){return new Promise((ok,no)=>{const f=$('menuSrc'),t0=Date.now();(function wait(){try{const w=f.contentWindow;if(w&&w.eval&&w.eval("typeof ALC_SALADS!=='undefined'&&typeof hebrewOrder==='function'"))return ok(w)}catch(e){}if(Date.now()-t0>30000)return no(new Error('menu'));setTimeout(wait,150)})()})}
+function buildCatalog(){
+  W.eval("saveState=function(){};state.lang='he';");   // לא לגעת בטיוטת השבת השמורה של הלקוח
+  const items=W.eval(`(()=>{const o={},px=k=>{const c=state.cart,t=state.orderType,f=state.fulfillment;state.orderType='alc';state.fulfillment='pickup';state.cart={[k]:1};const p=calcALCTotal();state.cart=c;state.orderType=t;state.fulfillment=f;return p};
+    [['first',ALC_FIRST],['sides',ALC_SIDES_FLAT],['mains',ALC_MAINS_FLAT],['cholent',ALC_CHOLENT_FLAT],['third',ALC_THIRD]].forEach(([c,a])=>a.forEach(it=>{const k=c+':'+it.id;
+      o[k]={name:it.name+(it.sizeLabel?' · '+it.sizeLabel:''),unit:it.unitLabel||'',price:px(k),img:(thumb(it.parent||it.id).match(/src="([^"]+)"/)||[])[1]||''}}));
+    ALC_SALADS.forEach((n,i)=>[270,140].forEach(ml=>{const k='salad:'+i+':'+ml;o[k]={name:n+' · '+ml+' מ"ל',unit:'קופסה',price:px(k),img:(saladThumb(n).match(/src="([^"]+)"/)||[])[1]||''}}));return o})()`);
+  CAT=items;
+}
+function q(k){return cart[k]||0}
+function left(k){const s=STOCK.find(x=>x.key===k);return s?s.left:0}
+function itemRow(s){const c=CAT[s.key];if(!c)return '';const n=q(s.key),out=s.left<=0;
+  return `<div class="it${out?' out':''}">${c.img?`<img class="thumb" src="${c.img}" alt="">`:''}<div class="nm"><b>${esc(c.name)}</b><span>${c.price} ₪${c.unit?' · '+esc(c.unit):''} · ${out?'אזל':s.call?'עד '+s.left+' באתר':'נשארו '+s.left}</span></div>
+    <div class="q"><button data-k="${s.key}" data-d="-1" aria-label="פחות"${n?'':' disabled'}>−</button><b>${n}</b><button data-k="${s.key}" data-d="1" aria-label="עוד"${n>=s.left?' disabled':''}>+</button></div></div>`}
+function render(){
+  const sal=STOCK.filter(s=>s.kind==='סלט'&&CAT[s.key]),pots=STOCK.filter(s=>s.kind==='סיר'&&CAT[s.key]),call=STOCK.filter(s=>s.call&&CAT[s.key]);
+  let h='';
+  if(sal.length)h+='<div class="sec">🥗 סלטים – מזמינים ישר, בלי שיחה</div>'+sal.map(itemRow).join('');
+  if(pots.length)h+='<div class="sec">🍲 סירי חמין בשרי מוכנים</div><div class="note">סיר אלומיניום חד-פעמי עם מכסה. המשקל הוא חמין נטו (נפח הסיר אינו המשקל).</div>'+pots.map(itemRow).join('');
+  if(call.length)h+=`<div class="sec">🍗 עוד מהמלאי</div><div class="note"><b>${CALL_TXT}</b><br><a class="call" href="tel:${SHOP_TEL}">📞 התקשרו לחנות: 052-5716969</a></div>`+call.map(itemRow).join('');
+  if(!h)h='<div class="st">כרגע אין פריטים במלאי להזמנה באתר. אפשר להתקשר לחנות: <a href="tel:'+SHOP_TEL+'">052-5716969</a></div>';
+  $('menu').innerHTML=h;summary()}
+function total(){try{W.eval('state.orderType="alc";state.fulfillment='+JSON.stringify(fulfil)+';state.cart='+JSON.stringify(cart)+';');return W.calcALCTotal()}catch(e){return 0}}
+function hasCall(){return Object.keys(cart).some(k=>q(k)>0&&(STOCK.find(s=>s.key===k)||{}).call)}
+function summary(){const keys=Object.keys(cart).filter(k=>q(k)>0),t=total();
+  $('barTot').textContent=keys.length?t+' ₪':'בחרו פריטים';$('bar').classList.toggle('hidden',!keys.length||!$('done').classList.contains('hidden'));
+  $('form').classList.toggle('hidden',!keys.length);
+  $('sum').innerHTML=keys.map(k=>`<div><span>${esc(CAT[k].name)} × ${q(k)}</span><span>${CAT[k].price*q(k)} ₪</span></div>`).join('')+(fulfil==='delivery'?'<div><span>משלוח</span><span>50 ₪</span></div>':'')+`<div style="border:0;font-weight:900"><span>סה"כ</span><span>${t} ₪</span></div>`;
+  $('callNote').innerHTML=hasCall()?`<div class="note"><b>בסל יש פריטים שדורשים בירור: ${CALL_TXT}</b><br>סלטים וסירי חמין לא דורשים שיחה.<br><a class="call" href="tel:${SHOP_TEL}">📞 052-5716969</a></div>`:''}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b||sending)return;const k=b.dataset.k,n=Math.max(0,Math.min(left(k),q(k)+(+b.dataset.d)));if(n)cart[k]=n;else delete cart[k];render()});
+$('fPick').onclick=()=>{fulfil='pickup';$('fPick').classList.add('on');$('fDel').classList.remove('on');$('fAddrBox').classList.add('hidden');summary()};
+$('fDel').onclick=()=>{fulfil='delivery';$('fDel').classList.add('on');$('fPick').classList.remove('on');$('fAddrBox').classList.remove('hidden');summary()};
+$('barGo').onclick=()=>$('form').scrollIntoView({behavior:'smooth'});
+function cid(){const sig=JSON.stringify([cart,fulfil,$('fName').value.trim(),$('fPhone').value.trim()]);let o={};try{o=JSON.parse(sessionStorage.getItem('kt_fri_cid')||'{}')}catch(e){}
+  if(o.sig!==sig){o={sig,id:'F'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};try{sessionStorage.setItem('kt_fri_cid',JSON.stringify(o))}catch(e){}}return o.id}
+function orderNum(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),g=t=>(p.find(x=>x.type===t)||{}).value;return g('year')+g('month')+g('day')+'-'+(g('hour')%24+'').padStart(2,'0')+g('minute')}
+$('send').onclick=async()=>{const b=$('send');if(sending)return;$('err').textContent='';
+  const name=$('fName').value.trim(),phone=$('fPhone').value.replace(/[^\d+]/g,''),addr=$('fAddr').value.trim();
+  if(!Object.keys(cart).length)return;if(!name)return $('err').textContent='כתבו שם';if(!/^(\+?972|0)\d{8,9}$/.test(phone))return $('err').textContent='כתבו טלפון תקין';
+  if(fulfil==='delivery'&&!addr)return $('err').textContent='כתבו כתובת למשלוח';
+  sending=true;const done=window.ktBusy?ktBusy(b,'שולח…'):(b.disabled=true,()=>{b.disabled=false});
+  let n,o;try{n=orderNum();
+    W.eval('state.orderType="alc";state.orderDate="";state.pickupDay="fri";state.pickupTime="";state.fulfillment='+JSON.stringify(fulfil)+';state.cart='+JSON.stringify(cart)+';state.name='+JSON.stringify(name)+';state.phone='+JSON.stringify(phone)+';state.address='+JSON.stringify(addr)+';state.notes='+JSON.stringify(($('fNotes').value.trim()+(hasCall()?' | בסל פריטים שדורשים בירור זמינות':'')).trim())+';');
+    const h=W.hebrewOrder(n),payload=W.b64e({n,s:W.bonState(),pieRev:W.ALC_PIE_REV}),k=W.kitchenFromText(h.text),when=(k.meta.find(m=>/איסוף|משלוח/.test(m[0]))||['',''])[1];
+    o={action:'agentStockOrder',cid:cid(),cart,id:n,payload,code:W.bonCode(payload),name,phone,when,claimed:h.total,text:h.text}}
+  catch(e){sending=false;done(true);$('err').textContent='שגיאה בהכנת ההזמנה. רעננו את הדף.';return}
+  let r=null;try{r=await post(o)}catch(e){r=null}
+  sending=false;
+  if(r&&r.ok===true&&r.id){done(false);b.classList.add('hidden');try{sessionStorage.removeItem('kt_fri_cid')}catch(e){}
+    $('menu').classList.add('hidden');$('form').classList.add('hidden');$('bar').classList.add('hidden');$('done').classList.remove('hidden');
+    $('done').innerHTML=`<b style="font-size:1.15rem">✅ ההזמנה נקלטה וממתינה לאישור</b><br>מספר הזמנה: <b>${esc(r.id)}</b><br>זו עדיין לא הזמנה מאושרת. נחזור אליכם לאישור טלפוני ותשלום.${hasCall()?`<div class="note" style="margin-top:10px"><b>${CALL_TXT}</b><br><a class="call" href="tel:${SHOP_TEL}">📞 052-5716969</a></div>`:''}`;return}
+  done(true);
+  if(r&&r.ok===false){if(r.error==='stock'){await loadStock();(r.short||[]).forEach(s=>{if(cart[s.key]>s.left){if(s.left>0)cart[s.key]=s.left;else delete cart[s.key]}});render();$('err').textContent=(r.text||'')+' עדכנו את הסל ונסו שוב.';return}
+    if(r.error==='stock_closed'){await loadStock();return}$('err').textContent=r.text||'ההזמנה לא נקלטה. אפשר לנסות שוב.';return}
+  $('err').textContent='אין אישור קליטה. בדקו מול המעדנייה (052-5716969) לפני שליחה נוספת – שליחה חוזרת של אותה הזמנה לא תיצור כפילות.'};
+async function loadStock(){const r=await post({action:'agentStock'}).catch(()=>null);
+  $('loading').classList.add('hidden');
+  if(!r||!r.ok){$('closed').classList.remove('hidden');$('closed').innerHTML='אין חיבור כרגע. נסו לרענן, או התקשרו: <a href="tel:'+SHOP_TEL+'">052-5716969</a>';return false}
+  if(!r.open){$('menu').classList.add('hidden');$('form').classList.add('hidden');$('bar').classList.add('hidden');$('closed').classList.remove('hidden');
+    $('closed').innerHTML='<b style="font-size:1.1rem">תפריט המלאי סגור כרגע.</b><br>אפשר להזמין לשבת מראש בתפריט השבת, או להתקשר לחנות.<br><a class="call" href="tel:'+SHOP_TEL+'">📞 052-5716969</a> &nbsp; <a href="../shabbat/">לתפריט השבת</a>';return false}
+  STOCK=r.items||[];$('closed').classList.add('hidden');$('menu').classList.remove('hidden');Object.keys(cart).forEach(k=>{if(q(k)>left(k)){if(left(k)>0)cart[k]=left(k);else delete cart[k]}});return true}
+(async()=>{try{W=await frameReady();buildCatalog()}catch(e){$('loading').textContent='לא הצלחתי לטעון את התפריט. רעננו את הדף.';return}
+  if(await loadStock())render()})();
+</script>
+</body>
+</html>

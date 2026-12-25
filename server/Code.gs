@@ -129,6 +129,7 @@ function newOrder_(o) {
   if (!/^[A-Za-z0-9_-]+$/.test(payload)) return { ok: false, error: 'bad payload' };
   const type = o.type === 'event' ? 'event' : o.type === 'thursday' ? 'thursday' : 'shabbat';
   if (type === 'thursday' && !kta_thuOpen()) return { ok: false, error: 'closed' };   // תפריט ליל שישי – רק בשעות הפעילות (לשונית הגדרות)
+  if (type === 'shabbat' && typeof kta_shabbatGate_ === 'function') { const g = kta_shabbatGate_(payload); if (g) return g; }   // שבת קומפלט לשבת הקרובה נסגרת בחמישי 16:00 (שעון ישראל)
   const sh = sheet_();
   let id = clip_(o.id, 30).replace(/[^A-Za-z0-9-]/g, '') || ('K' + Date.now());
   if (findRow_(sh, id)) { let n = 2; while (findRow_(sh, id + '-' + n)) n++; id = id + '-' + n; }
