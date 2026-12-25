@@ -131,7 +131,7 @@ async function loadStock(){const r=await post({action:'agentStock'}).catch(()=>n
   if(!r.open){$('menu').classList.add('hidden');$('form').classList.add('hidden');$('bar').classList.add('hidden');$('closed').classList.remove('hidden');
     $('closed').innerHTML='<b style="font-size:1.1rem">תפריט המלאי סגור כרגע.</b><br>אפשר להזמין לשבת מראש בתפריט השבת, או להתקשר לחנות.<br><a class="call" href="tel:'+SHOP_TEL+'">📞 052-5716969</a> &nbsp; <a href="../shabbat/">לתפריט השבת</a>';return false}
   STOCK=r.items||[];$('closed').classList.add('hidden');$('menu').classList.remove('hidden');Object.keys(cart).forEach(k=>{if(q(k)>left(k)){if(left(k)>0)cart[k]=left(k);else delete cart[k]}});return true}
-(async()=>{try{W=await frameReady();buildCatalog()}catch(e){$('loading').textContent='לא הצלחתי לטעון את התפריט. רעננו את הדף.';return}
+(async()=>{try{W=await frameReady();if(W.ktSaladsReady)await Promise.race([W.ktSaladsReady,new Promise(r=>setTimeout(r,6000))]);buildCatalog()}catch(e){$('loading').textContent='לא הצלחתי לטעון את התפריט. רעננו את הדף.';return}
   if(await loadStock())render()})();
 </script>
 </body>

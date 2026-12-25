@@ -533,6 +533,11 @@ const SALAD_SIZE_140_PRICE = 13;
 const HERRING_NAME = 'הערינג';
 const HERRING_PRICE_140 = 20;
 const ALC_SALADS = [...SALADS, HERRING_NAME];
+/* סלטים חדשים שאושרו בלוח הצוות – נוספים אוטומטית בסוף הרשימות (אחרי ההרינג ב-ALC), לפי סדר האישור. מטמון מקומי + רענון מהשרת */
+function ktAddSalads(list){let added=false;(list||[]).forEach(n=>{n=String(n||'').trim();if(n&&!ALC_SALADS.includes(n)){SALADS.push(n);ALC_SALADS.push(n);added=true}});return added}
+try{ktAddSalads(JSON.parse(localStorage.getItem('kt_xsal')||'[]'))}catch(e){}
+window.ktSaladsReady=fetch('https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec',{method:'POST',body:JSON.stringify({action:'agentConfig'})}).then(r=>r.json()).then(c=>{
+  if(c&&Array.isArray(c.xsal)){try{localStorage.setItem('kt_xsal',JSON.stringify(c.xsal))}catch(e){}if(ktAddSalads(c.xsal)&&typeof renderStep==='function'&&!/#bon=/.test(location.href))setTimeout(()=>{try{renderStep()}catch(e){}},0)}}).catch(()=>{});
 const SMALL_SALADS_140 = new Set(['סחוג','פלפל חריף','מטבוחה','סלט ביצים','סלט אבוקדו','סלט טונה במיונז']);
 function saladSizeMl(name){ return SMALL_SALADS_140.has(name) || name===HERRING_NAME ? 140 : 270; }
 /* ========================================================================================== */
@@ -2612,6 +2617,7 @@ async function sendOrderServer(){const b=document.getElementById('srvSend');if(!
 }
 function shabbatBonLink(orderNum){return bonLinkText(BON_BASE,{n:orderNum,s:bonState(),pieRev:ALC_PIE_REV})}
 function startBon(){const P=bonPayload();if(!P)return false;if(P.error||!P.data||!P.data.s){showBonError();return true}
+  if(!window.__ktSalWait&&window.ktSaladsReady){window.__ktSalWait=1;Promise.race([window.ktSaladsReady,new Promise(r=>setTimeout(r,6000))]).then(()=>startBon());return true}   // סלטים חדשים לפני הצגת הבון
   Object.assign(state,P.data.s);state.lang='he';const id=P.data.n||'';
   if(state.orderType==='alc') ALC_THIRD.find(item=>item.id==='veggie_pie').price=ALC_PIE_PRICE[P.data.pieRev===1?1:0];
   let r;try{r=hebrewOrder(id)}catch(e){showBonError();return true}
@@ -2779,7 +2785,7 @@ if(/[#&]bon=/.test(location.hash))$('ktaBtn').style.display='none'; // לא בד
 function place(){let off=0;const H=innerHeight;
   document.querySelectorAll('body *').forEach(el=>{if(el.id&&el.id.indexOf('kta')===0)return;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')return;
     const r=el.getBoundingClientRect();if(r.height>0&&r.height<220&&r.bottom>=H-4&&r.width>H*0&&r.width>=innerWidth*.5)off=Math.max(off,H-r.top)});
-  $('ktaBtn').style.setProperty('--kta-off',(off?off+10:20)+'px')}
+  const kb=$('ktaBtn');if(kb)kb.style.setProperty('--kta-off',(off?off+10:20)+'px')}
 let pT;const schedule=()=>{clearTimeout(pT);pT=setTimeout(place,150)};
 addEventListener('resize',schedule);document.addEventListener('click',schedule,true);setTimeout(place,300);setTimeout(place,1500);
 /* ---- פקודות קוליות (Chrome באנדרואיד / מחשב) ---- */

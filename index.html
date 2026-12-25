@@ -320,6 +320,11 @@ function buildMains(){const p=pkg();if(!p)return;const keep=MAINS.filter(isOn).m
 const tiles=(el,arr,pre,type="checkbox",name="")=>{$(el).innerHTML=arr.map((x,i)=>{const [n,img]=Array.isArray(x)?x:[x,null];
   return `<label class="tile"><input type="${type}" ${name?`name="${name}"`:""} id="${pre}${i}">${img!==null?`<span class="th">${img&&IMG[img]?`<img src="${IMG[img]}" alt="">`:""}</span>`:`<span class="ck"></span>`}<span>${esc(n)}</span></label>`}).join("")};
 const SAL_IMG={"חומוס": "s_t039", "טחינה ירוקה": "s_t020", "כרוב בסגנון אסייתי": "s_t028", "חציל בצ'ילי מתוק": "s_t022", "מטבוחה": "s_t033", "חציל מטוגן מרוקאי": "s_t025", "קולסלאו": "s_t027", "תפו\"א במיונז": "s_t029", "פלפלים קלויים": "s_t026", "חמוצים של הפלאפל (טורשי)": "s_t032", "סלק רענן עם סלרי": "s_t030", "חמוצי הבית": "s_t023", "חציל בטעם כבד": "s_t037", "גזר מרוקאי": "s_t024", "סלט ביצים": "s_t031", "טחינה": "s_t035", "סחוג": "s_t036", "גרגרי חומוס": "s_t038", "פלפל חריף": "s_t034", "סלט אוליביה": "s_t021"};
+/* סלטים חדשים שאושרו בלוח הצוות – נוספים אוטומטית (מטמון מקומי + רענון מהשרת) */
+const ktSalAdd=l=>{let a=false;(l||[]).forEach(n=>{n=String(n||'').trim();if(n&&!CFG.salads.includes(n)){CFG.salads.push(n);a=true}});return a};
+try{ktSalAdd(JSON.parse(localStorage.getItem('kt_xsal')||'[]'))}catch(e){}
+fetch('https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec',{method:'POST',body:JSON.stringify({action:'agentConfig'})}).then(r=>r.json()).then(c=>{if(!c||!Array.isArray(c.xsal))return;try{localStorage.setItem('kt_xsal',JSON.stringify(c.xsal))}catch(e){}
+  const chk=[...document.querySelectorAll('#salList input')].map(x=>x.checked);if(ktSalAdd(c.xsal)){tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||null]),"sa");chk.forEach((v,i)=>{const el=document.getElementById('sa'+i);if(el)el.checked=v})}}).catch(()=>{});
 tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||null]),"sa");tiles("sideList",CFG.sides,"si");
 tiles("breadList",[["ללא",""],...CFG.breadTypes.map(b=>[b,"bread"])],"br","radio","bread");tiles("svcList",CFG.services,"sv");
 $("br0").checked=true;
@@ -773,7 +778,7 @@ if(/[#&]bon=/.test(location.hash))$('ktaBtn').style.display='none'; // לא בד
 function place(){let off=0;const H=innerHeight;
   document.querySelectorAll('body *').forEach(el=>{if(el.id&&el.id.indexOf('kta')===0)return;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')return;
     const r=el.getBoundingClientRect();if(r.height>0&&r.height<220&&r.bottom>=H-4&&r.width>H*0&&r.width>=innerWidth*.5)off=Math.max(off,H-r.top)});
-  $('ktaBtn').style.setProperty('--kta-off',(off?off+10:20)+'px')}
+  const kb=$('ktaBtn');if(kb)kb.style.setProperty('--kta-off',(off?off+10:20)+'px')}
 let pT;const schedule=()=>{clearTimeout(pT);pT=setTimeout(place,150)};
 addEventListener('resize',schedule);document.addEventListener('click',schedule,true);setTimeout(place,300);setTimeout(place,1500);
 /* ---- פקודות קוליות (Chrome באנדרואיד / מחשב) ---- */

@@ -633,7 +633,7 @@ if(/[#&]bon=/.test(location.hash))$('ktaBtn').style.display='none'; // לא בד
 function place(){let off=0;const H=innerHeight;
   document.querySelectorAll('body *').forEach(el=>{if(el.id&&el.id.indexOf('kta')===0)return;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')return;
     const r=el.getBoundingClientRect();if(r.height>0&&r.height<220&&r.bottom>=H-4&&r.width>H*0&&r.width>=innerWidth*.5)off=Math.max(off,H-r.top)});
-  $('ktaBtn').style.setProperty('--kta-off',(off?off+10:20)+'px')}
+  const kb=$('ktaBtn');if(kb)kb.style.setProperty('--kta-off',(off?off+10:20)+'px')}
 let pT;const schedule=()=>{clearTimeout(pT);pT=setTimeout(place,150)};
 addEventListener('resize',schedule);document.addEventListener('click',schedule,true);setTimeout(place,300);setTimeout(place,1500);
 /* ---- פקודות קוליות (Chrome באנדרואיד / מחשב) ---- */

@@ -228,7 +228,7 @@ function kta_handle(e) {
   if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print|PrintFile|Stock|StockOrder|StockAdj|StockMode|TaskAdd|TaskDone|TaskDel)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
-  if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen(), stockOpen: kta_stockState_().open, shabbatClosed: kta_shabbatClosed_() });
+  if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen(), stockOpen: kta_stockState_().open, shabbatClosed: kta_shabbatClosed_(), xsal: kta_extraSalads_() });
   if (!kta_rate_('web', 150)) return kta_json_({ ok: false, err: 'busy', text: 'עומס רגעי. אפשר לכתוב לנו בוואטסאפ: ' + KTA_CFG.PHONE });
   try {
     const lang = o.lang === 'he' || !o.lang ? 'he' : 'en';
@@ -1026,7 +1026,7 @@ function kta_board_(o) {
     if (KTA_WHO !== 'מנהל') return { ok: false, text: 'רק המנהל מאשר פריטים חדשים.' };
     const { sh: cs, rows: cr } = kta_catalog_(), it = cr.find(x => x.row === Number(o.row));
     if (!it) return { ok: false, text: 'הפריט לא נמצא.' };
-    const st = o.decision === 'approve' ? (it.type === 'סלט' ? 'מאושר – להוסיף לאתר' : 'מאושר') : 'לא להוסיף';
+    const st = o.decision === 'approve' ? (it.type === 'סלט' ? 'מאושר – באתר' : 'מאושר') : 'לא להוסיף';
     cs.getRange(it.row, 3, 1, 2).setValues([[st, o.price === '' || o.price == null ? '' : Number(o.price) || '']]);
     if (o.rename && String(o.rename).trim()) cs.getRange(it.row, 2).setValue(String(o.rename).trim().slice(0, 60));
   }
@@ -1034,11 +1034,11 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), tasks: kta_taskList_(), team: kta_users_().filter(u => u.on).map(u => u.name), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), tasks: kta_taskList_(), team: kta_users_().filter(u => u.on).map(u => u.name), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: true, updCanAdd: KTA_WHO !== 'צוות', upd: kta_updList_().filter(u => /צוות/.test(u.area) && !/קלוד|claude|סוכנת/i.test(u.title + ' ' + u.area)),   // בלשונית: רק עדכונים לצוות העובדים (בלי משימות לקלוד/לסוכנת) who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
-    toSite: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'מאושר – להוסיף לאתר').map(c => c.name + (c.price ? ' ' + c.price + ' ₪' : '')) : [] };
+    toSite: [] };
 }
 
 function kta_expTag_(exp, today) { const d = Math.round((kta_s2d_(exp) - today) / 86400000); return d < 0 ? ' ❌ פג' : d <= 2 ? ' ⚠️ עוד ' + d + ' ימים' : ''; }
@@ -1665,6 +1665,13 @@ const KTA_STOCK_CALL = [["first:nile", "שיפודי נילוס פפריקה ו�
 const KTA_STOCK_POTS = [["cholent:pot2", "סיר חמין בשרי 2 ליטר (כ-2 ק\"ג נטו · כ-4 סועדים)"], ["cholent:pot4", "סיר חמין בשרי 4 ליטר (כ-4 ק\"ג נטו · כ-8 סועדים)"], ["cholent:pot75", "סיר חמין בשרי 7.5 ליטר (7 ק\"ג נטו · כ-14 סועדים)"]];
 const KTA_SALAD_NAMES = ["חומוס", "טחינה ירוקה", "כרוב בסגנון אסייתי", "טבולה", "תמניאדה (עגבניות+חריף+טחינה)", "חציל בצ'ילי מתוק", "מטבוחה", "חציל מטוגן מרוקאי", "קולסלאו", "תפו\"א במיונז", "פלפלים קלויים", "חמוצים של הפלאפל (טורשי)", "סלק רענן עם סלרי", "חמוצי הבית", "חציל בטעם כבד", "חציל על האש במיונז", "גזר מרוקאי", "ברוקולי וחברים", "סלט טונה במיונז", "סלט ביצים", "סלט אבוקדו", "טחינה", "סחוג", "גרגרי חומוס", "פלפל חריף", "סלט אוליביה", "הערינג"];   // לפי הסדר באתר (ALC_SALADS) – מוסיפים רק בסוף
 
+function kta_extraSalads_() {   // סלטים חדשים שאושרו בלוח → נוספים לאתר אוטומטית, בסוף הרשימה, לפי סדר האישור (סדר השורות) – אף פעם לא משנים סדר
+  try { const base = KTA_SALAD_NAMES.map(n => kta_norm_(String(n).replace(/\s*\(.*\)\s*$/, ''))), out = [];
+    kta_catalog_().rows.forEach(c => { if (c.type !== 'סלט' || !/^מאושר/.test(c.status)) return; const k = kta_norm_(String(c.name).replace(/\s*\(.*\)\s*$/, ''));
+      if (base.indexOf(k) < 0 && !out.some(x => kta_norm_(x) === kta_norm_(c.name))) out.push(String(c.name).trim()); });
+    return out; } catch (e) { return []; }
+}
+function kta_saladNames_() { return KTA_SALAD_NAMES.concat(kta_extraSalads_()); }
 const KTA_STOCK_TAB = 'מלאי שישי', KTA_STOCK_COLS = ['מפתח', 'שם', 'סוג', 'תקרה', 'מלאי', 'נמכר באתר', 'הורדה בחנות', 'מחזור', 'פעיל', 'הערה'];
 const KTA_STOCK_LOG = 'מלאי שישי – הזמנות', KTA_STOCK_LOG_COLS = ['זמן', 'מזהה ניסיון', 'מס׳ הזמנה', 'פריטים', 'מחזור'];
 let KTA_STOCK_CTX = false;   // true רק כשהשרת עצמו יוצר הזמנת מלאי (עוקף את סגירת השבת)
@@ -1712,14 +1719,15 @@ function kta_stockRows_() {   // קורא/מעדכן את לשונית המלא�
     KTA_STOCK_CALL.forEach(p => add.push([p[0], p[1], 'בירור', callCap, '', 0, 0, t.sat, 'כן', '']));
   }
   const prod = kta_saladProduced_(t);
-  Object.keys(prod).forEach(k => { const [name, size] = k.split('|'), idx = KTA_SALAD_NAMES.indexOf(name); if (idx < 0) return;
+  const SN = kta_saladNames_();
+  Object.keys(prod).forEach(k => { const [name, size] = k.split('|'), idx = SN.indexOf(name); if (idx < 0) return;
     const key = 'salad:' + idx + ':' + size; if (!have.has(key) && !add.some(a => a[0] === key)) add.push([key, name + ' · ' + size + ' מ"ל', 'סלט', '', '', 0, 0, t.sat, 'כן', '']); });
   if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 10).setValues(add); rows = kta_rows_(sh, 10); }
   rows.forEach(r => { if (String(r[7]) !== t.sat) { sh.getRange(r.row, 6, 1, 3).setValues([[0, 0, t.sat]]); r[5] = 0; r[6] = 0; r[7] = t.sat; } });   // מחזור חדש
   return rows.map(r => {
     const kind = String(r[2]), sold = Number(r[5]) || 0, store = Number(r[6]) || 0, on = !/^לא/.test(String(r[8]).trim());
     let alloc = 0, produced = '';
-    if (kind === 'סלט') { const m = String(r[0]).match(/^salad:(\d+):(\d+)$/); produced = m ? (prod[KTA_SALAD_NAMES[+m[1]] + '|' + m[2]] || 0) : 0; alloc = Math.min(Number(r[3]) || saladCap, Math.floor(produced / 2)); }
+    if (kind === 'סלט') { const m = String(r[0]).match(/^salad:(\d+):(\d+)$/); produced = m ? (prod[SN[+m[1]] + '|' + m[2]] || 0) : 0; alloc = Math.min(Number(r[3]) || saladCap, Math.floor(produced / 2)); }
     else if (kind === 'סיר') alloc = Number(r[4]) || 0;
     else alloc = Number(r[3]) || callCap;
     return { row: r.row, key: String(r[0]), name: String(r[1]), kind, cap: r[3], stock: r[4], produced, alloc, sold, store, on, left: on ? Math.max(0, alloc - sold - store) : 0 };

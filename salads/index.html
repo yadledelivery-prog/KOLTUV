@@ -153,7 +153,7 @@ nav button.on{background:var(--g);color:#fff}
 </div></div>
 <div id="updForm"><div class="box">
   <button class="x" id="ux" aria-label="סגור">×</button><h3>📌 עדכון חדש</h3>
-  <label for="ua">תחום</label><select id="ua"><option>כל טוב – כללי</option><option>צוות עובדים</option><option>סושיאל ופרסום</option><option>משימה לדב</option><option>ספקים והזמנות</option><option>אחר</option></select>
+  <label for="ua">תחום</label><select id="ua"><option>צוות עובדים</option><option>כל טוב – כללי</option><option>סושיאל ופרסום</option><option>משימה לדב</option><option>ספקים והזמנות</option><option>אחר</option></select>
   <label for="ut">נושא</label><input id="ut" maxlength="80" placeholder="במשפט אחד – על מה העדכון">
   <label for="uxx">פרטים</label><textarea id="uxx" maxlength="3000" placeholder="מה נעשה, מה סוכם, מה צריך ממך…"></textarea>
   <label for="ul">קישור (לא חובה – דרייב, תמונה, פוסט)</label><input id="ul" type="url" dir="ltr" placeholder="https://">
@@ -213,7 +213,7 @@ $('ownerBar').onclick=()=>$('pend').classList.add('on');$('px').onclick=()=>$('p
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const pi=b.closest('.pi');b.disabled=true;
   api({action:'agentItemDecide',row:pi.dataset.row,decision:b.dataset.d,price:pi.querySelector('.pp').value,rename:pi.querySelector('.pn').value}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast(b.dataset.d==='approve'?'אושר ✓':'סומן חד־פעמי');if(!(r.pending||[]).length&&!(r.toSite||[]).length)$('pend').classList.remove('on')}).catch(()=>toast('לא נשמר – אין חיבור'))});
 /* טאבים */
-function setView(v){view=v;$('taskView').classList.toggle('hidden',v!=='T');if(v==='T'&&last)renderTasks(last);['S','K','U','M','T'].forEach(k=>$('t'+k).classList.toggle('on',v===k));$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('shiftView').classList.toggle('hidden',v!=='M');$('addBtn').style.display=v==='S'||v==='K'?'':'none';$('shopBtn').style.display=v==='S'||v==='K'?'':'none';$('updBtn').style.display=v==='U'?'':'none';if(last)renderShift(last)}
+function setView(v){view=v;$('taskView').classList.toggle('hidden',v!=='T');if(v==='T'&&last)renderTasks(last);['S','K','U','M','T'].forEach(k=>$('t'+k).classList.toggle('on',v===k));$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('shiftView').classList.toggle('hidden',v!=='M');$('addBtn').style.display=v==='S'||v==='K'?'':'none';$('shopBtn').style.display=v==='S'||v==='K'?'':'none';$('updBtn').style.display=v==='U'&&!(last&&last.updCanAdd===false)?'':'none';if(last)renderShift(last)}
 $('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');$('tM').onclick=()=>setView('M');$('tT').onclick=()=>setView('T');
 /* עדכונים (מזכירות / סושיאל) */
 function renderUpd(r){const acc=r.updAccess!==false;$('tU').style.display=acc?'':'none';if(!acc){$('updView').innerHTML='';if(view==='U')setView('S');return}
