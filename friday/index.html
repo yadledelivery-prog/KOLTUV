@@ -35,8 +35,6 @@ label{display:block;font-weight:800;margin:10px 0 4px}input,textarea{width:100%;
 <!-- עיצוב: כל שינויי העיצוב רק בקובץ theme/theme.css (נטען אחרון) -->
 <link rel="stylesheet" href="../theme/theme.css">
 <script src="../theme/kt-feedback.js" defer></script>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <header><h1>🛒 תפריט שישי · מהמלאי בחנות</h1><p>אוכל מוכן לשבת ממה שיש עכשיו בחנות · כל טוב – מכל טוב, טבריה</p></header>
@@ -136,6 +134,5 @@ async function loadStock(){const r=await post({action:'agentStock'}).catch(()=>n
 (async()=>{try{W=await frameReady();buildCatalog()}catch(e){$('loading').textContent='לא הצלחתי לטעון את התפריט. רעננו את הדף.';return}
   if(await loadStock())render()})();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

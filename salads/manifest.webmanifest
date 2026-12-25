@@ -2,7 +2,7 @@
  "name": "לוח צוות כָּל טוּב",
  "short_name": "לוח צוות",
  "id": "./",
- "start_url": "./?tab=shift",
+ "start_url": "./?app=1",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
