@@ -55,6 +55,7 @@ const KTA_SETTINGS = [
   ['תפריט מלאי – סגירה בשישי', '11:00', 'STOCK_FRI_CLOSE', 'שעת סגירת תפריט המלאי ביום שישי. הצוות יכול לסגור ידנית מלוח הצוות'],
   ['תקרת סלטים לאתר', '4', 'STOCK_SALAD_CAP', 'מכל סוג וגודל: חצי מהכמות שיוצרה במחזור (מעוגל למטה), עד התקרה'],
   ['תקרת פריטים בבירור', '5', 'STOCK_CALL_CAP', 'פריטים שמחייבים שיחה לפני הזמנה – תקרה לכל פריט (לא מלאי מובטח)'],
+  ['תזכורת חוזרת למשימה (דקות)', '30', 'TASK_REMIND', 'אם משימה לא סומנה כבוצעה – תזכורת נוספת אחרי X דקות, ודב מקבל הודעה'],
   ['קוד מנהל', '', 'ADMIN_KEY', 'סודי! לאישור הזמנות, מדפסת המטבח ופקודות לסוכן (מספרים, 6+ ספרות)'],
   ['שעות פעילות – חורף', '', 'HOURS_W', 'לדוגמה: א׳–ה׳ 8:00–20:00 · שישי 7:00 עד שעתיים לפני כניסת שבת'],
   ['שעות פעילות – קיץ', '', 'HOURS_S', 'מתחלף אוטומטית עם שעון קיץ'],
@@ -104,7 +105,7 @@ function kta_loadSettings_() {
   }
   const summer = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'Z') === '+0300';
   KTA_CFG.HOURS = (summer ? map.HOURS_S || map.HOURS_W : map.HOURS_W || map.HOURS_S) || '';
-  ['SHABBAT_DEADLINE', 'DELIVERY', 'SHABBAT_PRICES', 'EVENT_PRICES', 'ADDRESS', 'PHONE', 'WAZE', 'MENU_PDF_SHABBAT', 'MENU_PDF_EVENT', 'PRE_NOTICE', 'STOCK_MODE', 'STOCK_FRI_CLOSE', 'STOCK_SALAD_CAP', 'STOCK_CALL_CAP'].forEach(k => { KTA_CFG[k] = map[k] || (/^(PRE_NOTICE|STOCK_)/.test(k) ? '' : KTA_CFG[k]); });
+  ['SHABBAT_DEADLINE', 'DELIVERY', 'SHABBAT_PRICES', 'EVENT_PRICES', 'ADDRESS', 'PHONE', 'WAZE', 'MENU_PDF_SHABBAT', 'MENU_PDF_EVENT', 'PRE_NOTICE', 'STOCK_MODE', 'STOCK_FRI_CLOSE', 'STOCK_SALAD_CAP', 'STOCK_CALL_CAP', 'TASK_REMIND'].forEach(k => { KTA_CFG[k] = map[k] || (/^(PRE_NOTICE|STOCK_)/.test(k) ? '' : KTA_CFG[k]); });
   if (map.EMAIL_DAILY_CAP) KTA_CFG.EMAIL_DAILY_CAP = Number(map.EMAIL_DAILY_CAP) || KTA_CFG.EMAIL_DAILY_CAP;
   KTA_CFG.EMAIL_ON = !/^(לא|no|false|0)$/i.test(map.EMAIL_ON || 'כן');
   KTA_CFG.ADMIN_KEY = map.ADMIN_KEY || '';
@@ -224,7 +225,7 @@ function kta_handle(e) {
   let o;
   try { o = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return null; }
   if (o && (o.action === 'pending' || o.action === 'printed')) { const pj = kta_printQueue_(o); if (pj) return pj; }   // הדפסות פנימיות לשירות ההדפסה בקופה
-  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print|PrintFile|Stock|StockOrder|StockAdj|StockMode)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
+  if (!o || !/^agent(Ask|Menu|Status|Config|Cmd|Board|BoardAdd|BoardLeft|Shop|ShopAdd|ShopDone|ItemDecide|UpdAdd|UpdSet|ShiftStart|ShiftClose|Lead|Users|Print|PrintFile|Stock|StockOrder|StockAdj|StockMode|TaskAdd|TaskDone|TaskDel)$/.test(o.action || '')) { if (o && o.action === 'new' && o.phone) kta_leadOrdered_(o); return null; }
   kta_loadSettings_();
   KTA_WHO = o.action === 'agentCmd' ? 'מנהל' : 'אתר:' + String(o.vid || '').replace(/[^a-z0-9]/gi, '').slice(0, 8);
   if (o.action === 'agentConfig') return kta_json_({ ok: true, thu: KTA_CFG.THU, thuOpen: kta_thuOpen(), stockOpen: kta_stockState_().open, shabbatClosed: kta_shabbatClosed_() });
@@ -237,7 +238,7 @@ function kta_handle(e) {
     if (o.action === 'agentStock') return kta_json_(kta_stockPublic_());
     if (o.action === 'agentStockOrder') return kta_json_(kta_stockOrder_(o));
     if (o.action === 'agentPrintFile') return kta_json_(kta_printFile_(o));   // עמודי PDF למסך ההדפסה (לפי טוקן אקראי)
-    if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users|Print|StockAdj|StockMode)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
+    if (/^agent(Board|Shop|ItemDecide|Upd|Shift|Users|Print|StockAdj|StockMode|Task)/.test(o.action)) {   // לוח סלטים לצוות (קוד צוות או קוד מנהל)
       const c = CacheService.getScriptCache(), bad = Number(c.get('kta_badstaff') || 0);
       if (bad > 15) return kta_json_({ ok: false, text: 'נחסם זמנית (יותר מדי ניסיונות). נסו שוב בעוד רבע שעה.' });
       const staff = String(KTA_CFG.STAFF_KEY || '').trim(), sec = String(KTA_CFG.SEC_KEY || '').trim(), k = String(o.key || '').trim();
@@ -313,6 +314,7 @@ function kta_statusWeb_(oid, phone) {
 function kta_processInbox() {
   kta_loadSettings_();
   kta_leadNotify_();   // לידים מהאתר שלא הזמינו תוך 20 דקות
+  try { kta_taskTick_(); } catch (e) { }   // תזכורות משימות
   if (!KTA_CFG.EMAIL_ON) return;
   // מנעול נפרד (לא נוגע במנעול של שרת ההזמנות, כדי לא לעכב הזמנות)
   const mc = CacheService.getScriptCache();
@@ -1015,6 +1017,7 @@ function kta_board_(o) {
   if (/^agentUpd/.test(o.action)) { const e = kta_upd_(o); if (e) return e; }
   if (o.action === 'agentUsers') { const e = kta_usersAct_(o); if (e) return e; }
   if (o.action === 'agentStockAdj' || o.action === 'agentStockMode') { const e = kta_stockAdmin_(o); if (e) return e; }
+  if (/^agentTask/.test(o.action)) { const e = kta_taskAct_(o); if (e) return e; }
   let printRes = null;
   if (o.action === 'agentPrint') { printRes = kta_printAdd_(o); if (printRes.ok === false) return printRes; }
   let shiftRes = null;
@@ -1031,7 +1034,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), tasks: kta_taskList_(), team: kta_users_().filter(u => u.on).map(u => u.name), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: KTA_WHO !== 'צוות', upd: KTA_WHO !== 'צוות' ? kta_updList_() : [], who: KTA_WHO,
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
@@ -1777,3 +1780,47 @@ function kta_stockAdmin_(o) {   // מלוח הצוות: הורדה אחרי מכ
     else return { ok: false, text: 'פעולה לא מוכרת.' };
   } finally { lock.releaseLock(); }
 }
+
+/* ======================= משימות לצוות + תזכורות =======================
+   כל משתמש מורשה בלוח יוצר משימה: מה · למי (עובד או "כולם") · מתי. בזמן היעד – התראה (כשההתראות מוגדרות),
+   ואם לא סומנה כבוצעה תוך "תזכורת חוזרת" דקות – תזכורת נוספת ודב מקבל מייל. רץ בטריגר של 5 דקות. */
+const KTA_TASK_TAB = 'משימות', KTA_TASK_COLS = ['מזהה', 'נוצר', 'מאת', 'למי', 'משימה', 'מתי', 'סטטוס', 'בוצע ע"י', 'בוצע ב', 'תזכורות'];
+function kta_taskWho_() { return String(KTA_ME || (KTA_WHO === 'מנהל' ? 'דב' : KTA_WHO === 'מזכירות' ? 'אינסטינקט' : 'צוות')); }
+function kta_taskAct_(o) {
+  const sh = kta_tab_(KTA_TASK_TAB, KTA_TASK_COLS), me = kta_taskWho_(), now = new Date();
+  if (o.action === 'agentTaskAdd') {
+    const text = String(o.text || '').trim().slice(0, 300); if (!text) return { ok: false, text: 'כתבו מה המשימה.' };
+    const team = kta_users_().filter(u => u.on).map(u => u.name), to = String(o.to || 'כולם').trim();
+    if (to !== 'כולם' && team.indexOf(to) < 0 && to !== 'דב') return { ok: false, text: 'העובד לא נמצא.' };
+    const m = String(o.when || '').match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/);
+    const when = m ? m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4] + ':' + m[5] : Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+    const id = 'T' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4);
+    sh.appendRow([id, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), me, to, text, when, 'פתוחה', '', '', 0]);
+    return;
+  }
+  const r = kta_rows_(sh, 10).find(x => x[0] === String(o.id)); if (!r) return { ok: false, text: 'המשימה לא נמצאה.' };
+  if (o.action === 'agentTaskDone') { if (r[6] === 'בוצעה') return; sh.getRange(r.row, 7, 1, 3).setValues([['בוצעה', me, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]); return; }
+  if (o.action === 'agentTaskDel') { if (r[2] !== me && KTA_WHO !== 'מנהל') return { ok: false, text: 'רק מי שיצר את המשימה או דב יכולים לבטל.' }; sh.getRange(r.row, 7).setValue('בוטלה'); return; }
+}
+function kta_taskTime_(s) { const m = String(s).match(/(\d+)\.(\d+)\.(\d{4}) (\d+):(\d+)/); return m ? kta_ilTime_(+m[3], +m[2], +m[1], +m[4], +m[5]) : 0; }
+function kta_taskList_() {
+  try { const sh = kta_ss_().getSheetByName(KTA_TASK_TAB); if (!sh) return [];
+    const rows = kta_rows_(sh, 10), recent = Date.now() - 2 * 86400000;
+    return rows.filter(r => r[6] === 'פתוחה' || (r[6] === 'בוצעה' && kta_taskTime_(r[8]) > recent))
+      .map(r => ({ id: r[0], by: r[2], to: r[3], text: r[4], when: r[5], due: kta_taskTime_(r[5]), status: r[6], doneBy: r[7], doneAt: r[8] }))
+      .sort((a, b) => (a.status === 'פתוחה' ? 0 : 1) - (b.status === 'פתוחה' ? 0 : 1) || a.due - b.due);
+  } catch (e) { return []; }
+}
+function kta_taskTick_() {   // תזכורת בזמן היעד, ותזכורת חוזרת + מייל לדב אם לא בוצעה
+  const sh = kta_ss_().getSheetByName(KTA_TASK_TAB); if (!sh || sh.getLastRow() < 2) return;
+  kta_loadSettings_(); const again = (Number(KTA_CFG.TASK_REMIND) || 30) * 60000, now = Date.now(), late = [];
+  kta_rows_(sh, 10).forEach(r => {
+    if (r[6] !== 'פתוחה') return; const due = kta_taskTime_(r[5]), n = Number(r[9]) || 0;
+    if (!due || now < due) return;
+    if (n === 0) { kta_push_(r[3], '📋 משימה: ' + r[4], 'מאת ' + r[2], r[0]); sh.getRange(r.row, 10).setValue(1); }
+    else if (n === 1 && now >= due + again) { kta_push_(r[3], '⏰ תזכורת: ' + r[4], 'עדיין לא סומנה כבוצעה', r[0]); sh.getRange(r.row, 10).setValue(2); late.push('• ' + r[4] + ' – ' + r[3] + ' (מאת ' + r[2] + ', ' + r[5] + ')'); }
+  });
+  if (late.length) try { MailApp.sendEmail({ to: (typeof NOTIFY_EMAIL !== 'undefined' && NOTIFY_EMAIL) || Session.getEffectiveUser().getEmail(), name: 'לוח צוות כל טוב',
+    subject: '⏰ ' + late.length + ' משימות לא בוצעו בזמן', body: late.join('\n') + '\n\n' + KTA_BOARD_URL + '?tab=tasks' }); } catch (e) { }
+}
+function kta_push_(to, title, body, tag) { return false; }   // התראות לטלפון – יחובר אחרי הקמת Firebase

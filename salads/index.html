@@ -99,7 +99,7 @@ nav button.on{background:var(--g);color:#fff}
   <button class="hb" id="refBtn" title="רענון">⟳</button>
   <button class="hb" onclick="print()" title="הדפסה">🖨️</button>
 </header>
-<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button><button id="tU">📌 עדכונים <span id="cU"></span></button><button id="tM">✅ משמרת <span id="cM"></span></button></nav>
+<nav><button id="tS" class="on">🥗 סלטים <span id="cS"></span></button><button id="tK">🛒 קניות <span id="cK"></span></button><button id="tU">📌 עדכונים <span id="cU"></span></button><button id="tM">✅ משמרת <span id="cM"></span></button><button id="tT">📋 משימות <span id="cT"></span></button></nav>
 <div id="shiftBar" class="hidden"></div>
 <div id="ownerBar" class="hidden"></div>
 <div class="legend" id="legend"><span style="--c:var(--ok)">בתוקף</span><span style="--c:#f0a400">נשארו יומיים או פחות</span><span style="--c:var(--bad)">פג תוקף – לא להגיש</span></div>
@@ -107,6 +107,7 @@ nav button.on{background:var(--g);color:#fff}
 <section class="shopwrap hidden" id="shopView"></section>
 <section class="updwrap hidden" id="updView"></section>
 <section class="shwrap hidden" id="shiftView"></section>
+<section class="shwrap hidden" id="taskView"></section>
 
 <div id="login"><div class="box">
   <h3>כניסת צוות</h3>
@@ -185,7 +186,7 @@ const il=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'.'+m+'.'+y};
 const short=s=>String(s).slice(0,5);
 function badge(n){return n<0?'פג לפני '+(-n)+(n===-1?' יום':' ימים'):n===0?'היום יום אחרון!':n===1?'פג מחר':'נשארו '+n+' ימים'}
 function render(r){last=r;shopNames=[...new Set([...(r.shopNames||[]),...SHOP_ALL,...((r.shop&&r.shop.history)||[])])];ignored=r.ignored||[];
-  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderShift(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
+  $('shopNames').innerHTML=shopNames.map(n=>'<option value="'+esc(n)+'">').join('');renderShop(r);renderUpd(r);renderShift(r);renderTasks(r);renderOwner(r);$('cS').textContent='('+r.rows.length+')';
   $('sub').textContent=(r.me?'שלום '+r.me+' · ':'')+'כָּל טוּב · עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
   names=[...new Set([...(r.names||[]),...SITE_SALADS])];$('names').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
   if(!r.rows.length){$('list').innerHTML='<div class="empty">אין סלטים פתוחים ברשימה. לחצו "＋ אצווה" כדי להוסיף.</div>';return}
@@ -211,8 +212,8 @@ $('ownerBar').onclick=()=>$('pend').classList.add('on');$('px').onclick=()=>$('p
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const pi=b.closest('.pi');b.disabled=true;
   api({action:'agentItemDecide',row:pi.dataset.row,decision:b.dataset.d,price:pi.querySelector('.pp').value,rename:pi.querySelector('.pn').value}).then(r=>{if(!r.ok)return toast(r.text);render(r);toast(b.dataset.d==='approve'?'אושר ✓':'סומן חד־פעמי');if(!(r.pending||[]).length&&!(r.toSite||[]).length)$('pend').classList.remove('on')}).catch(()=>toast('לא נשמר – אין חיבור'))});
 /* טאבים */
-function setView(v){view=v;['S','K','U','M'].forEach(k=>$('t'+k).classList.toggle('on',v===k));$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('shiftView').classList.toggle('hidden',v!=='M');$('addBtn').style.display=v==='S'||v==='K'?'':'none';$('shopBtn').style.display=v==='S'||v==='K'?'':'none';$('updBtn').style.display=v==='U'?'':'none';if(last)renderShift(last)}
-$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');$('tM').onclick=()=>setView('M');
+function setView(v){view=v;$('taskView').classList.toggle('hidden',v!=='T');if(v==='T'&&last)renderTasks(last);['S','K','U','M','T'].forEach(k=>$('t'+k).classList.toggle('on',v===k));$('list').classList.toggle('hidden',v!=='S');$('legend').classList.toggle('hidden',v!=='S');$('shopView').classList.toggle('hidden',v!=='K');$('updView').classList.toggle('hidden',v!=='U');$('shiftView').classList.toggle('hidden',v!=='M');$('addBtn').style.display=v==='S'||v==='K'?'':'none';$('shopBtn').style.display=v==='S'||v==='K'?'':'none';$('updBtn').style.display=v==='U'?'':'none';if(last)renderShift(last)}
+$('tS').onclick=()=>setView('S');$('tK').onclick=()=>setView('K');$('tU').onclick=()=>setView('U');$('tM').onclick=()=>setView('M');$('tT').onclick=()=>setView('T');
 /* עדכונים (מזכירות / סושיאל) */
 function renderUpd(r){const acc=r.updAccess!==false;$('tU').style.display=acc?'':'none';if(!acc){$('updView').innerHTML='';if(view==='U')setView('S');return}
   if(!r.upd){$('cU').textContent='';$('updView').innerHTML='<div class="empty" style="color:var(--bad);font-weight:700">⚠️ השרת עדיין בגרסה הישנה – צריך להדביק את agent.gs החדש ולפרסם גרסה חדשה.</div>';return}
@@ -254,6 +255,28 @@ $('ugo').onclick=()=>{const t=$('ut').value.trim(),x=$('uxx').value.trim(),l=$('
   $('ugo').disabled=true;api({action:'agentUpdAdd',area:$('ua').value,title:t,text:x,link:l,by:w}).then(r=>{$('ugo').disabled=false;if(!r.ok){$('uerr').textContent=r.text||'שגיאה';return}$('updForm').classList.remove('on');toast('✔ העדכון נשלח');render(r);setView('U')}).catch(()=>{$('ugo').disabled=false;$('uerr').textContent='אין חיבור לשרת – נסו שוב'})};
 if(/[?&#]tab=upd/.test(location.href))setTimeout(()=>setView('U'),0);
 if(/[?&#]tab=shift/.test(location.href))setTimeout(()=>setView('M'),0);
+if(/[?&#]tab=tasks/.test(location.href))setTimeout(()=>setView('T'),0);
+/* ===== משימות ===== */
+function tNow(h){const d=new Date(Date.now()+(h||0)*3600e3),p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d),g=t=>(p.find(x=>x.type===t)||{}).value;return g('year')+'-'+g('month')+'-'+g('day')+'T'+String(g('hour')%24).padStart(2,'0')+':'+g('minute')}
+function renderTasks(r){const v=$('taskView');if(!Array.isArray(r.tasks)){$('tT').style.display='none';return}$('tT').style.display='';
+  const me=by(),mine=t=>t.to==='כולם'||t.to===me,open=r.tasks.filter(t=>t.status==='פתוחה'),dueMine=open.filter(t=>mine(t)&&t.due<=Date.now());
+  $('cT').textContent=dueMine.length?'('+dueMine.length+')':'';
+  if(view!=='T')return;
+  const keep={x:$('tkText')&&$('tkText').value,to:$('tkTo')&&$('tkTo').value,w:$('tkWhen')&&$('tkWhen').value};
+  const who=['כולם','דב'].concat((r.team||[]).filter(n=>n!=='דב'));
+  const card=t=>{const late=t.status==='פתוחה'&&t.due&&t.due<Date.now();return '<div class="shr'+(late?' bad':'')+'" style="display:flex;gap:8px;align-items:center'+(t.status!=='פתוחה'?';opacity:.55':'')+'"><span style="flex:1"><b style="color:inherit;font-size:1.05em">'+esc(t.text)+'</b><br><span class="meta">'+(mine(t)?'⭐ ':'')+'ל'+esc(t.to)+' · '+esc(t.when)+' · מאת '+esc(t.by)+(t.status==='בוצעה'?' · ✔ '+esc(t.doneBy)+' '+esc(String(t.doneAt).slice(-5)):'')+'</span></span>'+
+    (t.status==='פתוחה'?'<button class="ub" data-tdone="'+esc(t.id)+'" style="background:var(--g);color:#fff">✔ בוצע</button>'+(t.by===me||r.owner?'<button class="ub" data-tdel="'+esc(t.id)+'" aria-label="ביטול">✕</button>':''):'')+'</div>'};
+  v.innerHTML='<div class="closeBox" style="margin-top:0"><label for="tkText">משימה חדשה</label><input id="tkText" maxlength="300" placeholder="מה צריך לעשות?">'+
+    '<div class="srow" style="gap:8px;margin-top:8px"><select id="tkTo" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px">'+who.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select>'+
+    '<input id="tkWhen" type="datetime-local" style="flex:1.3;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px"></div><div class="err" id="tkErr"></div><button class="bigGo" id="tkAdd">➕ הוספת משימה</button></div>'+
+    '<div class="sec">פתוחות ('+open.length+')</div>'+(open.length?open.map(card).join(''):'<div class="meta">אין משימות פתוחות 🎉</div>')+
+    (r.tasks.length>open.length?'<details style="margin-top:10px"><summary class="meta" style="cursor:pointer">בוצעו לאחרונה</summary>'+r.tasks.filter(t=>t.status!=='פתוחה').map(card).join('')+'</details>':'');
+  $('tkText').value=keep.x||'';if(keep.to)$('tkTo').value=keep.to;$('tkWhen').value=keep.w||tNow()}
+$('taskView').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='tkAdd'){const text=$('tkText').value.trim();if(!text){$('tkErr').textContent='כתבו מה המשימה';return}b.disabled=true;
+    api({action:'agentTaskAdd',text,to:$('tkTo').value,when:$('tkWhen').value}).then(r=>{b.disabled=false;if(!r.ok){$('tkErr').textContent=r.text||'שגיאה';return}$('tkText').value='';$('tkWhen').value=tNow();render(r);toast('✔ המשימה נוספה')}).catch(()=>{b.disabled=false;$('tkErr').textContent='לא נשמר – אין חיבור'});return}
+  const id=b.dataset.tdone||b.dataset.tdel;if(!id)return;b.disabled=true;
+  api({action:b.dataset.tdone?'agentTaskDone':'agentTaskDel',id}).then(r=>{if(!r.ok){b.disabled=false;return toast(r.text||'שגיאה')}render(r);toast(b.dataset.tdone?'✔ כל הכבוד!':'המשימה בוטלה')}).catch(()=>{b.disabled=false;toast('אין חיבור')})});
 /* ===== משמרת + צ'קליסט סגירה ===== */
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let closingId=null;
