@@ -431,10 +431,10 @@ function kta_compose_(it, lang, page) {
   }
   if ((it.menu || it.link || it.fallback) && !ev && !sh && !kta_thuOpen()) links.push(thuL());
   if (it.menu || it.link) L.push(lang === 'he' ? 'התפריט המלא עם התמונות, המחירים וההזמנה נמצא בקישור' + (links.length > 1 ? 'ים' : '') + ' כאן:' : 'Full menu, photos, prices and ordering:');
-  if (it.price && lang === 'he') { if (!ev) L.push(KTA_CFG.SHABBAT_PRICES); if (!sh) L.push('אירועים: ' + KTA_CFG.EVENT_PRICES); }
+  if (it.price && lang === 'he') { if (!ev) L.push(KTA_CFG.SHABBAT_PRICES); if (!sh) L.push('אירועים: ' + kta_eventPrices_()); }
   if ((it.link || it.shabbat) && KTA_CFG.SHABBAT_DEADLINE && !ev) L.push('⏰ ' + KTA_CFG.SHABBAT_DEADLINE);
   if (it.link) L.push(lang === 'he' ? 'ההזמנה נכנסת בתוקף לאחר אישור טלפוני ותשלום.' : 'Orders are confirmed after a phone call and payment.');
-  if (it.event && !it.menu && !it.link && !it.price) { L.push('אירועים ואזכרות: ' + KTA_CFG.EVENT_PRICES); links.push({ t: '🎉 תפריט לאירועים', u: KTA_CFG.EVENT_URL }); }
+  if (it.event && !it.menu && !it.link && !it.price) { L.push('אירועים ואזכרות: ' + kta_eventPrices_()); links.push({ t: '🎉 תפריט לאירועים', u: KTA_CFG.EVENT_URL }); }
   if (it.shabbat && !it.menu && !it.link && !it.price) { L.push('שבת קומפלט או בחירה חופשית – הכל בטופס ההזמנה:'); if (!links.length) links.push({ t: '🍲 תפריט והזמנה לשבת', u: KTA_CFG.SHABBAT_URL }); }
   if (it.thursday) {
     const T = KTA_CFG.THU, open = kta_thuOpen(), dn = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][T.day];
@@ -468,7 +468,7 @@ function kta_dedupe_(a) { const s = {}; return a.filter(x => !s[x.u] && (s[x.u] 
 function kta_menuEmail_(name, page) {
   const B = kta_baseLinks_('he'), links = page === 'event' ? [B[1], B[0], B[2]] : B;
   const body = 'כאן התפריט המלא עם תמונות, מחירים והזמנה אונליין:\n' +
-    'שבת: ' + KTA_CFG.SHABBAT_PRICES + '\nאירועים ואזכרות: ' + KTA_CFG.EVENT_PRICES +
+    'שבת: ' + KTA_CFG.SHABBAT_PRICES + '\nאירועים ואזכרות: ' + kta_eventPrices_() +
     (KTA_CFG.SHABBAT_DEADLINE ? '\n⏰ ' + KTA_CFG.SHABBAT_DEADLINE : '') +
     '\nההזמנה נכנסת בתוקף לאחר אישור טלפוני ותשלום.';
   const w = kta_emailWrap_(name, body, links, true);
@@ -1203,7 +1203,7 @@ function kta_askAI_(q, lang) {
   const sys = [
     'אתה העוזר של ' + KTA_CFG.NAME + ' בטבריה – מעדניית אוכל לשבת ולאירועים. ענה קצר (עד 4 שורות), חם וענייני, ' + (lang === 'he' ? 'בעברית.' : 'in the customer\'s language.'),
     'עובדות בלבד: כתובת ' + KTA_CFG.ADDRESS + '. טלפון/וואטסאפ ' + KTA_CFG.PHONE + '. הזמנה לשבת: ' + KTA_CFG.SHABBAT_URL + '. אירועים ואזכרות: ' + KTA_CFG.EVENT_URL + '.',
-    'מחירי שבת: ' + KTA_CFG.SHABBAT_PRICES + ' מחירי אירועים: ' + KTA_CFG.EVENT_PRICES,
+    'מחירי שבת: ' + KTA_CFG.SHABBAT_PRICES + ' מחירי אירועים: ' + kta_eventPrices_(),
     'ספקים: ' + KTA_CFG.SUPPLIERS + '. הזמנה בתוקף רק לאחר אישור טלפוני ותשלום.',
     'שעות: ' + KTA_HOURS_POLICY,
     KTA_CFG.DELIVERY ? 'משלוחים: ' + KTA_CFG.DELIVERY : 'מדיניות משלוחים לא ידועה לך – הפנה לטלפון.',
@@ -1864,4 +1864,12 @@ function kta_spareEat_() {
     });
     th.addLabel(label);
   });
+}
+
+/* מחירי אירועים שהצ'אט מצטט – ממקור אחד עם עמוד האירועים. המסלול הבסיסי מתחלף ב-1.1.2027 00:00 שעון ישראל */
+function kta_eventPrices_() {
+  const basic = Date.now() >= Date.UTC(2026, 11, 31, 22, 0, 0)
+    ? 'תפריט בסיסי: מושט בחריימה (מנה ראשונה בסיסית בלבד) 39 ₪ למנה, מ-30 מנות.'
+    : 'תפריט בסיסי (מנת דג): 35 ₪ למנה מ-60 מנות, פחות מ-60 תוספת 25%.';
+  return 'ארוחת שתי מנות (פתיחה קבועה + 6 סלטים, ראשונה דג/פרווה, שנייה בשרית, תוספות): איסוף עצמי 65 ₪ לסועד · שירות מלא 99 ₪ · שירות מלא עם קינוח 109 ₪ – מ-60 סועדים. שתייה 15 ₪ לסועד (בקבוקים גדולים). פחות מ-60 סועדים: הצעת מחיר אישית. ' + basic + ' המחירים כוללים מע"מ.';
 }
