@@ -314,6 +314,7 @@ function kta_statusWeb_(oid, phone) {
 /* ------------------------- Gmail ------------------------- */
 function kta_processInbox() {
   kta_loadSettings_();
+  try { kta_updMarkOnce_(); } catch (e) { }   // סימון חד-פעמי בלשונית עדכונים
   kta_leadNotify_();   // לידים מהאתר שלא הזמינו תוך 20 דקות
   try { kta_taskTick_(); } catch (e) { }   // תזכורות משימות
   try { kta_spareEat_(); } catch (e) { kta_logRow_('מייל', 'SpareEat', 'שגיאה', String(e), ''); }   // הזמנות SpareEat → הדפסה בקופה
@@ -797,6 +798,22 @@ function kta_upd_(o) {
     if (o.act === 'undo') sh.getRange(r.row, 8, 1, 2).setValues([['חדש', '']]);
     if (o.act === 'note') sh.getRange(r.row, 10).setValue(String(o.note || '').slice(0, 300));
   }
+}
+/* סימון חד-פעמי של "טופל" (באישור דב, 27.12.2026). רץ פעם אחת מהטריגר של 5 הדקות; אחרי הצלחה נשמר דגל ולא רץ שוב. */
+function kta_updMarkOnce_() {
+  const P = PropertiesService.getScriptProperties(), flag = 'kta_updmark_20261227';
+  if (P.getProperty(flag)) return;
+  const ids = ['U1222223029', 'U1223182923', 'U1223234954', 'U1224181906', 'U1224190220', 'U1225100113', 'U1227131533'];
+  const notes = { U1227131533: "עלה לאוויר 27.12 (commit 8f6b056). אין בגרסת קלוד 'ניהול תמונות'. שליחה, צ'אט ולידים כמו באתר הקודם; 29/29 בדיקות." };
+  const sh = kta_tab_(KTA_UPD_TAB, KTA_UPD_COLS), rows = kta_rows_(sh, 10), now = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), missing = [];
+  ids.forEach(id => {
+    const r = rows.find(x => x[0] === id);
+    if (!r) { missing.push(id); return; }
+    if (r[7] !== 'טופל') sh.getRange(r.row, 8, 1, 2).setValues([['טופל', now]]);
+    if (notes[id] && !r[9]) sh.getRange(r.row, 10).setValue(notes[id]);
+  });
+  P.setProperty(flag, now);
+  kta_logRow_('לוח צוות', 'קלוד', 'עדכון', 'סימון טופל: ' + (ids.length - missing.length) + ' מתוך ' + ids.length, missing.length ? 'לא נמצאו: ' + missing.join(', ') : 'OK');
 }
 function kta_updList_() {
   try {
