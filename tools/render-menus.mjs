@@ -41,7 +41,7 @@ const SH = await grab('shabbat/', () => ({
   img: (typeof PHOTOS !== 'undefined' && (PHOTOS.t043 || PHOTOS.spread)) || '',
   deliveryFee: DELIVERY_FEE, cutDay: ORDER_CUTOFF_DAY, cutHour: ORDER_CUTOFF_HOUR, saladExtra: SALAD_EXTRA_PRICE
 }));
-const EV = await grab('', () => ({ CFG, FISH_ALL, MEAT_ALL, UPGRADES, logo: (document.querySelector('header img') || {}).src || '', img: (IMG.fish_grill || IMG.schnitzel || '') }));
+const EV = await grab('', () => ({ CFG, FISH_ALL, MEAT_ALL, UPGRADES, FIRST2, FIRST2_UP, MAIN2, MAIN2_UP, logo: (document.querySelector('header img') || {}).src || '', img: (IMG.fish_grill || IMG.schnitzel || '') }));
 const TH = await grab('thursday/?preview=1', () => ({ CHOLENT, ADDS, DRINKS, DEAL, KUGELS, CONF, img: getComputedStyle(document.querySelector('.top')).getPropertyValue('--hero').replace(/^\s*url\(["']?|["']?\)\s*$/g, '') }));
 const LOGO = EV.logo;
 
@@ -117,18 +117,21 @@ function shabbatBody() {
 }
 /* ---------- אירועים ---------- */
 function eventsBody() {
-  const C = EV.CFG;
-  return `${C.packages.map(p => `<div class="sec"><h2>${esc(p.name)}</h2><div class="big">${nis(p.price)} <small style="font-size:11pt;color:#6b5a48">למנה</small></div>
-    <ul class="lst">${p.incl.map(i => '<li>' + esc(i) + '</li>').join('')}</ul></div>`).join('')}
+  const C = EV.CFG, W = C.two, B = C.basic27, L0 = C.legacyPackages[0], n = a => a.map(f => esc(f[0])).join(' · ');
+  const tr = W.tracks.map(t => row(t.name, nis(t.price) + ' לסועד')).join('');
+  return `<div class="sec wide"><h2>🍽️ תפריט אירועים מלא – שתי מנות</h2>
+    <div style="display:flex;gap:6mm"><div style="flex:1">${tr}${row('שתייה (בקבוקים גדולים)', nis(W.drinks) + ' לסועד')}
+      <p class="note">מ-${W.from} סועדים · פחות מ-${W.from}: הצעת מחיר אישית · המחירים כוללים מע״מ</p></div>
+    <div style="flex:2" class="lst"><b>פותחים שולחן:</b> חומוס וטחינה · חציל קלוי על האש בטחינה · ועוד 6 סלטים לבחירה<br>
+      <b>מנה ראשונה (דג או פרווה):</b> ${n(EV.FIRST2)}<br><b>מנה שנייה (בשרית, למרכז השולחן):</b> ${n(EV.MAIN2)}<br>
+      <b>תוספות:</b> דואט פירה תפו"א ובטטה · אורז · קוסקוס עם מרק ירקות · ירקות מוקפצים<br>
+      <b>שדרוגים (בהצעת מחיר):</b> ${n(EV.FIRST2_UP)} · ${n(EV.MAIN2_UP)}</div></div></div>
+  <div class="sec"><h2>🐟 תפריט בסיסי</h2>
+    ${row('עד 31.12.2026 – מנת דג, 6 סלטים, 3 תוספות', nis(L0.price) + ' למנה')}<p class="note">מ-${C.fullFrom} מנות; פחות מ-${C.fullFrom}: תוספת ${C.smallPct}%</p>
+    ${row('מ-1.1.2027 – מושט בחריימה (מנה ראשונה בסיסית בלבד)', nis(B.price) + ' למנה')}<p class="note">מ-${B.min} מנות</p></div>
   <div class="sec"><h2>📌 תנאים</h2><ul class="lst">
-    <li>מחיר מלא מ-${C.fullFrom} מנות; פחות מ-${C.fullFrom}: תוספת ${C.smallPct}% (מינימום ${C.hardMin} מנות)</li>
-    <li>לחמניות / מזונות: ${C.breadPrice} ₪ ליחידה</li><li>הזמנה לפחות ${C.leadDays} ימים מראש · מקדמה ${C.depositPct}%</li></ul></div>
-  <div class="sec"><h2>🐟 מנות דג</h2><div class="lst">${EV.FISH_ALL.slice(0, 3).map(f => esc(f[0])).join(' · ')}</div>
-    <h3>🍗 מנות בשריות</h3><div class="lst">${EV.MEAT_ALL.map(f => esc(f[0])).join(' · ')}</div>
-    <h3>⭐ שדרוגים (בתוספת תשלום, מחיר בטלפון)</h3><div class="lst">${EV.UPGRADES.map(f => esc(f[0])).join(' · ')}</div></div>
-  <div class="sec"><h2>🥗 סלטים לבחירה</h2><div class="lst">${C.salads.map(esc).join(' · ')}</div>
-    <h3>🍚 תוספות לבחירה</h3><div class="lst">${C.sides.map(s => esc(s[0])).join(' · ')}</div></div>
-  <div class="sec"><h2>🤝 שירותים נוספים</h2><div class="lst">${C.services.map(esc).join(' · ')}</div><p class="note">מחיר בתיאום טלפוני</p></div>`;
+    <li>הזמנה לפחות ${C.leadDays} ימים מראש · אין אספקה בשבת · מקדמה ${C.depositPct}% אחרי אישור</li>
+    <li>לחמניות, שדרוגים והובלה – בהצעת מחיר</li></ul></div>`;
 }
 /* ---------- ליל שישי ---------- */
 function thursdayBody() {
@@ -180,16 +183,17 @@ function kb() {
   L.push('קומפלט – מנה עיקרית: ' + S.MAINS.map(x => nm(x) + (x.extraPerPortion ? ' (+' + x.extraPerPortion + ' ₪ למנה)' : '')).join(', ') + '. מנה עיקרית נוספת: ' + S.mainFee + ' ₪.');
   L.push('קומפלט – תוספות: ' + S.SIDES.map(nm).join(', ') + '. צ\'ולנט – תוספות: ' + S.CHOLENT_ADDONS.map(nm).join(', ') + '. סעודה שלישית: ' + S.THIRD_MEAL_MAIN.map(nm).join(', ') + '.');
   [['בחירה חופשית – מנה ראשונה', S.ALC_FIRST], ['בחירה חופשית – מנה עיקרית', S.ALC_MAINS], ['בחירה חופשית – תוספות', S.ALC_SIDES], ['בחירה חופשית – צ\'ולנט ותוספות', S.ALC_CHOLENT], ['בחירה חופשית – סעודה שלישית ומאפים', S.ALC_THIRD]]
-    .forEach(([h, a]) => L.push(h + ': ' + a.map(x => nm(x) + ' ' + p(x)).join(' · ')));
+    .forEach(([h, a]) => L.push(h + ': ' + a.filter(x => !x.hidden && (x.price || x.price100 || x.price500)).map(x => nm(x) + ' ' + p(x)).join(' · ')));
   L.push('סלטים (בחירה חופשית): כלי 270 מ"ל ' + S.s270 + ' ₪ – ' + S.ALC_SALADS.filter(n => n !== S.herring && !S.small.includes(n)).join(', ') + '. כלי 140 מ"ל ' + S.s140 + ' ₪ – ' + S.ALC_SALADS.filter(n => S.small.includes(n)).join(', ') + '. ' + S.herring + ' 140 מ"ל ' + S.herringP + ' ₪.');
   L.push('');
   L.push('## מסלול 2 – אירועים: אזכרה, ברית, קידוש, שבת חתן (קישור: ' + SITE + ')');
-  C.packages.forEach(k => L.push(k.name + ': ' + k.price + ' ₪ למנה. כולל: ' + k.incl.join('; ') + '.'));
-  L.push('מחיר מלא מ-' + C.fullFrom + ' מנות. פחות מ-' + C.fullFrom + ': תוספת ' + C.smallPct + '% (' + C.packages.map(k => k.name + ' ' + (k.price * (1 + C.smallPct / 100)).toFixed(2) + ' ₪').join(', ') + '). מינימום מוחלט ' + C.hardMin + ' סועדים.');
-  L.push('דוגמה: 45 סועדים, מנת דג: 45 × ' + (C.packages[0].price * (1 + C.smallPct / 100)).toFixed(2) + ' = ' + (45 * C.packages[0].price * (1 + C.smallPct / 100)).toFixed(2) + ' ₪, לפני לחמניות, שירותים והובלה.');
-  L.push('לחמניות/מזונות: ' + C.breadPrice + ' ₪ ליחידה. הזמנה לפחות ' + C.leadDays + ' ימים מראש. אין אספקה בשבת. אספקה ' + C.openHour + '–' + C.closeHour + ', בשישי עד ' + C.fridayLast + '. מקדמה ' + C.depositPct + '% (ביט 052-5716969), יתרה באספקה. הובלה בתוספת תשלום: טבריה והסביבה הקרובה עד מרחק וולט – במחיר הרגיל (הסכום לא מופיע באתר – בטלפון); מעבר לכך בתיאום. איסוף עצמי מבן זכאי 3.');
-  L.push('מנות דג: ' + EV.FISH_ALL.slice(0, 3).map(f => f[0]).join(', ') + '. מנות בשר: ' + EV.MEAT_ALL.map(f => f[0]).join(', ') + '. שדרוגים (מחיר בטלפון): ' + EV.UPGRADES.map(f => f[0]).join(', ') + '.');
-  L.push('סלטים לבחירה: ' + C.salads.join(', ') + '. תוספות לבחירה: ' + C.sides.map(x => x[0]).join(', ') + '. שירותים (מחיר באישור): ' + C.services.join(', ') + '.');
+  const W = C.two, B = C.basic27, L0 = C.legacyPackages[0];
+  L.push('תפריט אירועים מלא – שתי מנות: ' + W.tracks.map(t => t.name + ' ' + t.price + ' ₪ לסועד').join(' · ') + '. מ-' + W.from + ' סועדים. שתייה (בקבוקים גדולים) ' + W.drinks + ' ₪ לסועד, בנוסף. פחות מ-' + W.from + ' סועדים: הצעת מחיר אישית בלבד – לא לצטט מחיר לסועד. המחירים כוללים מע"מ.');
+  L.push('מה כלול: פותחים שולחן (חומוס וטחינה, חציל קלוי על האש בטחינה) + בדיוק 6 סלטים לבחירה; מנה ראשונה – דג או פרווה: ' + EV.FIRST2.map(f => f[0]).join(', ') + '; מנה שנייה – בשרית, למרכז השולחן: ' + EV.MAIN2.map(f => f[0]).join(', ') + '. דג ובשר לא מוגשים יחד. תוספות קבועות: דואט פירה תפו"א ובטטה, אורז, קוסקוס עם מרק ירקות, ירקות מוקפצים. שירות מלא כולל מלצרים, כלים ופירוק; עם קינוח – מוס שוקולד או מלבי קוקוס.');
+  L.push('שדרוגים (בתוספת תשלום – רק בהצעת מחיר, לא לצטט סכום): ' + EV.FIRST2_UP.concat(EV.MAIN2_UP).map(f => f[0]).join(', ') + '. לחמניות והובלה – גם בהצעת מחיר.');
+  L.push('תפריט בסיסי: עד 31.12.2026 – מנת דג ' + L0.price + ' ₪ למנה מ-' + C.fullFrom + ' מנות (פחות מ-' + C.fullFrom + ': תוספת ' + C.smallPct + '%), כולל 6 סלטים ו-3 תוספות. מ-1.1.2027 – מושט בחריימה (מנה ראשונה בסיסית בלבד) ' + B.price + ' ₪ למנה, מ-' + B.min + ' מנות. איזה מהם בתוקף היום – לפי "מחירי אירועים" בהגדרות העדכניות למטה.');
+  L.push('הזמנה לפחות ' + C.leadDays + ' ימים מראש. אין אספקה בשבת. אספקה ' + C.openHour + '–' + C.closeHour + ', בשישי עד ' + C.fridayLast + '. מקדמה ' + C.depositPct + '% (ביט 052-5716969) אחרי אישור, יתרה באספקה. הובלה: טבריה והסביבה הקרובה עד מרחק וולט; מעבר לכך בתיאום. איסוף עצמי מבן זכאי 3.');
+  L.push('סלטים לבחירה: ' + C.salads.join(', ') + '.');
   L.push('');
   L.push('## מסלול 3 – ליל שישי, צ\'ולנט וקוגלים בחמישי בערב (קישור: ' + SITE + 'thursday/)');
   L.push('צ\'ולנט: ' + T.CHOLENT.map(i => i.n + ' ' + i.p + ' ₪').join(' · ') + '.');

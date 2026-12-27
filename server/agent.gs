@@ -1036,7 +1036,7 @@ function kta_board_(o) {
   const list = rows.filter(r => r.left > 0).map(r => ({ id: r.id, name: r.name, qty: r.qty, left: r.left, unit: r.unit, date: r.date, exp: r.exp, daysLeft: Math.round((kta_s2d_(r.exp) - today) / 86400000) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const known = t => cat.filter(c => c.type === t && /^מאושר/.test(c.status)).map(c => c.name);
-  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), tasks: kta_taskList_(), team: kta_users_().filter(u => u.on).map(u => u.name), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: true, updCanAdd: KTA_WHO !== 'צוות', upd: kta_updList_().filter(u => /צוות/.test(u.area) && !/קלוד|claude|סוכנת/i.test(u.title + ' ' + u.area)),   // בלשונית: רק עדכונים לצוות העובדים (בלי משימות לקלוד/לסוכנת) who: KTA_WHO,
+  return { ok: true, rows: list, today: kta_d2s_(today), owner: KTA_WHO === 'מנהל', shop: kta_shopList_(), shift: kta_shiftInfo_(), shiftRes: shiftRes, stock: kta_stockBoard_(), tasks: kta_taskList_(), team: kta_users_().filter(u => u.on).map(u => u.name), prints: kta_printList_(), printRes: printRes, me: KTA_ME, users: KTA_WHO === 'מנהל' ? kta_users_() : undefined, updAccess: true, updCanAdd: KTA_WHO !== 'צוות', upd: kta_updList_().filter(u => /צוות/.test(u.area) && !/קלוד|claude|סוכנת/i.test(u.title + ' ' + u.area)), who: KTA_WHO,   // upd: בלשונית רק עדכונים לצוות העובדים (בלי משימות לקלוד/לסוכנת)
     names: [...new Set([...rows.map(r => r.name), ...known('סלט')])], shopNames: known('קנייה'),
     ignored: cat.filter(c => c.status === 'לא להוסיף').map(c => c.name),
     pending: KTA_WHO === 'מנהל' ? cat.filter(c => c.status === 'חדש').map(c => ({ row: c.row, type: c.type, name: c.name, by: c.by, added: c.added })) : [],
@@ -1226,6 +1226,7 @@ function kta_kb_() {
   const live = ['## הגדרות עדכניות (גוברות על כל השאר)',
     'שעות החנות: ' + KTA_HOURS_POLICY + (KTA_CFG.HOURS ? ' (לשימוש פנימי בלבד, לא לצטט כשעות קבועות: ' + KTA_CFG.HOURS + ')' : ''),
     'מועד אחרון לשבת: ' + KTA_CFG.SHABBAT_DEADLINE,
+    'מחירי אירועים (עדכני להיום, גובר על מסלול 2 למעלה): ' + kta_eventPrices_(),
     'משלוחים (כללי): ' + (KTA_CFG.DELIVERY || '⚠ לא ידוע מעבר למה שכתוב למעלה'),
     'ליל שישי: פעיל ביום ' + days[T.day] + ' מ-' + T.showFrom + ', הזמנות מטופלות ' + T.orderFrom + '–' + T.until + '; משלוח טבריה (רדיוס קרוב) ' + T.near + ' ₪, טבריה עילית ' + T.illit + ' ₪, חופים/מגדל וכדומה – מחיר בטלפון; איסוף עצמי חינם. עכשיו התפריט ' + (kta_thuOpen() ? 'פתוח' : 'סגור') + '.',
     'אמצעי תשלום: ' + (X.pay || '⚠ לא ידוע (באירועים: ביט למקדמה)'),
