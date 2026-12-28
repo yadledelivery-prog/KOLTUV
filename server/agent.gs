@@ -1437,7 +1437,7 @@ function kta_shiftInfo_() {
    הדף שולח (רק אם הלקוח השאיר טלפון וסימן "אפשר לחזור אליי") כשהוא עוזב בלי לשלוח.
    נרשם בלשונית "לידים" (בנפרד מההזמנות), שורה אחת לטלפון ביום. אם בינתיים נשלחה הזמנה מאותו טלפון – מסומן "הזמין באתר".
    מייל לדב רק אחרי 20 דקות בלי הזמנה (בדיקה בטריגר של 5 דקות). */
-const KTA_LEAD_TAB = 'לידים', KTA_LEAD_COLS = ['ליד\\שיחה', 'מקור', 'תאריך', 'משך שיחה', 'שם', 'טלפון', 'ווטצאפ', 'מייל', 'כתובת', 'סטטוס', 'חשוד', 'מצב ניסיון הזמנה באתר', 'נקלט באתר', 'התראה לדב'];
+const KTA_LEAD_TAB = 'לידים', KTA_LEAD_COLS = ['ליד\\שיחה', 'מקור', 'תאריך', 'משך שיחה', 'שם', 'טלפון', 'ווטצאפ', 'מייל', 'כתובת', 'סטטוס', 'חשוד', 'מצב ניסיון הזמנה באתר', 'נקלט באתר', 'התראה לדב', 'מה נבחר'];
 function kta_leadSheet_() {
   const ss = kta_ss_();
   let sh = ss.getSheetByName(KTA_LEAD_TAB);
@@ -1456,7 +1456,7 @@ function kta_lead_(o) {
   if (!kta_rate_('lead', 40)) return { ok: false, text: 'busy' };
   const c = CacheService.getScriptCache(), ck = 'kta_ld_' + phone;
   const page = { shabbat: 'שבת', event: 'אירועים', thursday: 'ליל שישי' }[o.page] || 'אתר';
-  const name = String(o.name || '').trim().slice(0, 60), stage = String(o.stage || '').trim().slice(0, 300);
+  const name = String(o.name || '').trim().slice(0, 60), stage = String(o.stage || '').trim().slice(0, 300), picked = String(o.details || '').replace(/\r/g, '').trim().slice(0, 2500);
   if (kta_orderedRecently_(phone)) return { ok: true, skip: 'ordered' };
   const L = kta_leadSheet_(), now = new Date(), day = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd/MM/yyyy'), ts = Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
   const last = L.sh.getLastRow(), rows = last < 2 ? [] : L.sh.getRange(2, 1, last - 1, L.H.length).getDisplayValues();
@@ -1464,10 +1464,10 @@ function kta_lead_(o) {
   if (i >= 0) {   // אותו טלפון היום – מעדכנים את השורה הקיימת, לא מוסיפים כפולה
     const row = i + 2;
     if (name && !rows[i][L.ix['שם']]) L.sh.getRange(row, L.ix['שם'] + 1).setValue(name);
-    if (rows[i][L.ix['סטטוס']] === 'פניה פתוחה') L.sh.getRange(row, L.ix['מצב ניסיון הזמנה באתר'] + 1, 1, 2).setValues([[stage, ts]]);
+    if (rows[i][L.ix['סטטוס']] === 'פניה פתוחה') { L.sh.getRange(row, L.ix['מצב ניסיון הזמנה באתר'] + 1, 1, 2).setValues([[stage, ts]]); if (picked) L.sh.getRange(row, L.ix['מה נבחר'] + 1).setValue(picked); }
     return { ok: true, dup: true };
   }
-  const v = { 'ליד\\שיחה': 'ליד', 'מקור': 'אתר – ' + page, 'תאריך': day, 'שם': name, 'טלפון': "'" + phone, 'סטטוס': 'פניה פתוחה', 'מצב ניסיון הזמנה באתר': stage || 'השאיר/ה טלפון ולא שלח/ה הזמנה', 'נקלט באתר': ts, 'התראה לדב': 'ממתין' };
+  const v = { 'ליד\\שיחה': 'ליד', 'מקור': 'אתר – ' + page, 'תאריך': day, 'שם': name, 'טלפון': "'" + phone, 'סטטוס': 'פניה פתוחה', 'מצב ניסיון הזמנה באתר': stage || 'השאיר/ה טלפון ולא שלח/ה הזמנה', 'נקלט באתר': ts, 'התראה לדב': 'ממתין', 'מה נבחר': picked };
   L.sh.appendRow(L.H.map(h => v[h] != null ? v[h] : ''));
   c.put(ck, '1', 600);
   kta_logRow_('אתר', phone, 'ליד', page, stage.slice(0, 120));
@@ -1505,7 +1505,9 @@ function kta_leadNotify_() {   // מהטריגר של 5 דקות: לידים פ�
       if (Date.now() - t < 20 * 60000) return;
       const phone = kta_ph_(r[L.ix['טלפון']]);
       if (r[L.ix['סטטוס']] !== 'פניה פתוחה' || kta_orderedRecently_(phone)) { L.sh.getRange(i + 2, L.ix['התראה לדב'] + 1).setValue('לא נדרש'); return; }
-      out.push('• ' + (r[L.ix['שם']] || 'ללא שם') + ' · ' + phone + ' · ' + r[L.ix['מקור']] + '\n  ' + r[L.ix['מצב ניסיון הזמנה באתר']] + '\n  וואטסאפ: https://wa.me/972' + phone.slice(1));
+      const pk = String(r[L.ix['מה נבחר']] || '').trim();
+      out.push('• ' + (r[L.ix['שם']] || 'ללא שם') + ' · ' + phone + ' · ' + r[L.ix['מקור']] + '\n  ' + r[L.ix['מצב ניסיון הזמנה באתר']] +
+        (pk ? '\n  מה נבחר עד שעזב/ה:\n    ' + pk.split('\n').filter(x => x.trim()).join('\n    ') : '') + '\n  וואטסאפ: https://wa.me/972' + phone.slice(1));
       L.sh.getRange(i + 2, L.ix['התראה לדב'] + 1).setValue('נשלח ' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM HH:mm'));
     });
     if (!out.length) return;
@@ -1556,7 +1558,20 @@ function kta_usersAct_(o) {
    משתמש מורשה בלוח הצוות שולח מסמך פנימי (צ'קליסט יומי / טקסט חופשי) → לשונית "הדפסות פנימיות" (תור נפרד).
    שירות ההדפסה בקופה כבר שואל pending כל 20 שניות: כאן מוסיפים לתשובה גם את המסמכים הפנימיים (type:'internal'),
    ו-printed עם מזהה INT-… מסמן רק את התור הפנימי. לא נוגעים בלשונית ההזמנות, בתשלומים או בהתראות. */
-const KTA_PRN_TAB = 'הדפסות פנימיות', KTA_PRN_COLS = ['מזהה', 'נוצר', 'מי', 'סוג', 'כותרת', 'payload', 'יעד', 'סטטוס', 'הודפס'];
+const KTA_PRN_TAB = 'הדפסות פנימיות', KTA_PRN_COLS = ['מזהה', 'נוצר', 'מי', 'סוג', 'כותרת', 'payload', 'יעד', 'סטטוס', 'הודפס', 'מתוזמן ל'];
+/* הדפסה מתוזמנת: o.at = "YYYY-MM-DDTHH:MM" (שעון ישראל). סטטוס "מתוזמן" עד המועד; מהמועד והלאה יוצא בתור הקופה
+   (אם מחשב הקופה כבוי – ממתין ויוצא כשיידלק). מחזיר '' אם אין תזמון או שהמועד כבר עבר. */
+function kta_printSched_(o) {
+  const m = String(o.at || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!m) return '';
+  const t = kta_ilTime_(+m[1], +m[2], +m[3], +m[4], +m[5]);
+  return t > Date.now() + 60000 ? m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4] + ':' + m[5] : '';
+}
+function kta_printDue_(s) {
+  const m = String(s || '').match(/(\d+)\.(\d+)\.(\d{4}) (\d+):(\d+)/);
+  return !m || Date.now() >= kta_ilTime_(+m[3], +m[2], +m[1], +m[4], +m[5]);
+}
+function kta_prnHead_(sh) { try { if (sh.getRange(1, 10).getDisplayValue() !== 'מתוזמן ל') sh.getRange(1, 10).setValue('מתוזמן ל').setFontWeight('bold'); } catch (e) { } }
 function kta_b64u_(str) { return Utilities.base64EncodeWebSafe(Utilities.newBlob(str).getBytes()).replace(/=+$/, ''); }
 function kta_printAdd_(o) {
   if (o.kind === 'file') return kta_printAddFile_(o);
@@ -1570,14 +1585,16 @@ function kta_printAdd_(o) {
   if (recent.length) return { ok: false, text: 'המסמך הזה כבר בתור להדפסה – הוא יודפס תוך פחות מדקה.' };   // מונע הדפסה כפולה מלחיצה כפולה
   const id = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
   const who = String(o.by || KTA_ME || KTA_WHO).slice(0, 30);
-  const payload = kta_b64u_(JSON.stringify({ k: kind, title, date: day, items, text, by: who, at: Utilities.formatDate(now, 'Asia/Jerusalem', 'HH:mm') }));
-  sh.appendRow([id, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), who, kind === 'text' ? 'טקסט' : "צ'קליסט", title, payload, o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+  const sched = kta_printSched_(o);
+  const payload = kta_b64u_(JSON.stringify({ k: kind, title, date: day, items, text, by: who, at: Utilities.formatDate(now, 'Asia/Jerusalem', 'HH:mm'), sched }));
+  kta_prnHead_(sh);
+  sh.appendRow([id, Utilities.formatDate(now, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm'), who, kind === 'text' ? 'טקסט' : "צ'קליסט", title, payload, o.target === 'a4' ? 'A4' : 'קופה', sched ? 'מתוזמן' : 'ממתין', '', sched]);
   kta_logRow_('לוח צוות', who, 'הדפסה פנימית', id, title);
   return { id };
 }
 function kta_printList_() {
   try { const sh = kta_ss_().getSheetByName(KTA_PRN_TAB); if (!sh) return [];
-    return kta_rows_(sh, 9).slice(-6).reverse().map(r => ({ id: r[0], at: r[1], by: r[2], title: r[4], status: r[7], printed: r[8] }));
+    return kta_rows_(sh, 10).slice(-6).reverse().map(r => ({ id: r[0], at: r[1], by: r[2], title: r[4], status: r[7], printed: r[8], sched: r[9] }));
   } catch (e) { return []; }
 }
 function kta_printQueue_(o) {
@@ -1593,7 +1610,7 @@ function kta_printQueue_(o) {
   }
   // pending: תשובת ההזמנות הרגילה של Code.gs + מסמכים פנימיים ממתינים ליעד הזה
   const base = pending_(sheet_(), o), want = o.target === 'a4' ? 'A4' : 'קופה';
-  if (sh) kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[6] === want).slice(0, 5).forEach(r => {
+  if (sh) kta_rows_(sh, 10).filter(r => (r[7] === 'ממתין' || (r[7] === 'מתוזמן' && kta_printDue_(r[9]))) && r[6] === want).slice(0, 5).forEach(r => {
     const m = String(r[4]).match(/^פתק מקדים · (.+)$/);
     if (m) { const os = kta_orderStatus_(m[1]); if (os && os !== 'ממתין') { sh.getRange(r.row, 8, 1, 2).setValues([['לא הודפס – ההזמנה כבר ' + os, Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm')]]); return; } }
     base.orders.push({ id: r[0], type: 'internal', payload: r[5], status: '', note: '' });
@@ -1624,7 +1641,8 @@ function kta_printAddFile_(o) {
     fs.getRange(first, 4, rows.length, 1).setNumberFormat('@');   // טקסט: שלא יתפרש כנוסחה
     fs.getRange(first, 1, rows.length, 5).setValues(rows);
     SpreadsheetApp.flush();
-    sh.appendRow([id, ts, who, 'קובץ (' + pages.length + ' עמ\')', title, kta_b64u_(JSON.stringify({ k: 'file', token, title, n: pages.length })), o.target === 'a4' ? 'A4' : 'קופה', 'ממתין', '']);
+    const sched = kta_printSched_(o); kta_prnHead_(sh);
+    sh.appendRow([id, ts, who, 'קובץ (' + pages.length + ' עמ\')', title, kta_b64u_(JSON.stringify({ k: 'file', token, title, n: pages.length, sched })), o.target === 'a4' ? 'A4' : 'קופה', sched ? 'מתוזמן' : 'ממתין', '', sched]);
   } finally { lock.releaseLock(); }
   kta_logRow_('לוח צוות', who, 'הדפסת קובץ', id, title);
   return { id };
@@ -1641,7 +1659,7 @@ function kta_printFile_(o) {
 function kta_printFilesTidy_(fs, sh) {   // בכל העלאה: משאירים קבצים שממתינים להדפסה ואת 5 האחרונים שסומנו כהודפסו, ומוחקים את הישנים
   const L = fs.getLastRow(); if (L < 2) return;
   const files = kta_rows_(sh, 9).map(r => {
-    try { const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(r[5]) + '==='.slice((String(r[5]).length + 3) % 4))).getDataAsString()); return d.k === 'file' ? { token: d.token, wait: r[7] === 'ממתין' } : null; } catch (e) { return null; }
+    try { const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(r[5]) + '==='.slice((String(r[5]).length + 3) % 4))).getDataAsString()); return d.k === 'file' ? { token: d.token, wait: r[7] === 'ממתין' || r[7] === 'מתוזמן' } : null; } catch (e) { return null; }
   }).filter(Boolean);
   const keep = new Set(files.filter(f => f.wait).concat(files.filter(f => !f.wait).slice(-5)).map(f => f.token));
   const v = fs.getRange(2, 1, L - 1, 1).getValues();

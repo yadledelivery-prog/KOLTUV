@@ -148,7 +148,12 @@ $('nowBtn').onclick = async () => { const b = $('nowBtn'); if (b.classList.conta
 $('testBtn').onclick = () => printHtml(`<div class="t1">בון ניסיון</div><div class="t2">כל טוב · ${new Date().toLocaleString('he-IL')}</div><h3>מנות</h3><ul><li>דג סלמון × 3</li><li>אורז לבן — 2 × 500 מ"ל</li></ul><div class="nt">הערות: זו הדפסת ניסיון</div><div class="ft">אם הבון יצא ברוחב הנכון — הכל מוכן</div>`);
 
 /* ===== מסמך פנימי (לא הזמנה): צ'קליסט יומי / טקסט – מגיע מלוח הצוות דרך תור "הדפסות פנימיות" ===== */
-async function renderInternal(p) {
+async function renderInternal(p) {   // הדפסה מתוזמנת: סימון בראש הפלט
+  const html = await renderInternal0(p);
+  let d = {}; try { const b = atob(p.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p.length + 3) % 4)); d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))); } catch (e) { }
+  return d.sched ? `<div style="text-align:center;font-weight:900;font-size:1.05em;border:2px solid #000;border-radius:2mm;padding:1mm 0;margin-bottom:2mm">⏰ הדפסה מתוזמנת · ${esc(d.sched)}</div>` + html : html;
+}
+async function renderInternal0(p) {
   const b = atob(p.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p.length + 3) % 4));
   const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
   if (d.k === 'pre') {   // פתק מקדים להזמנה חדשה מהאתר – לא בון, לא להכין

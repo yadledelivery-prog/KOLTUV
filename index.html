@@ -386,6 +386,8 @@ section.step[data-name="מנות"][hidden]{display:none!important}
 #salList .tile,#sideList .tile{flex-direction:column;align-items:stretch;text-align:center;padding:6px 6px 8px!important;gap:6px!important}
 #salList .tile .th,#sideList .tile .th{flex:none!important;width:100%!important;height:auto!important;aspect-ratio:1;border-radius:10px}
 #salList .tile>span:not(.th):not(.ck),#sideList .tile>span:not(.th):not(.ck){flex:1;display:grid;place-items:center;font-size:.9rem}
+/* סלט/תוספת בלי צילום: אייקון קערת סלט במקום שטח ריק */
+#salList .tile .th:not(:has(img)),#sideList .tile .th:not(:has(img)){display:block!important;background:#f3e3c6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8892E' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h18a9 7 0 0 1-18 0z'/%3E%3Cpath d='M8 12c-1-3 1-5 3-5M12 12c0-3 2-5 5-4M15 12c1-2 3-3 4-2'/%3E%3Cpath d='M9 21h6'/%3E%3C/svg%3E") center/52% no-repeat!important}
 #salList .tile .ck,#sideList .tile .ck{flex:none!important;width:auto!important;height:30px!important;border-radius:999px!important;border:1.5px solid var(--gold)!important;background:#FFF4DA;color:var(--wine-d)!important;margin:0!important;font-size:.82rem!important;font-weight:700}
 #salList .tile .ck::before,#sideList .tile .ck::before{content:"+ בחירה"}
 #salList .tile:has(input:checked) .ck,#sideList .tile:has(input:checked) .ck{background:var(--wine)!important;color:#fff!important;border-color:var(--wine)!important}
@@ -651,8 +653,8 @@ const SAL_IMG={"חומוס": "s_t039", "טחינה ירוקה": "s_t020", "כר�
 const ktSalAdd=l=>{let a=false;(l||[]).forEach(n=>{n=String(n||'').trim();if(n&&!CFG.salads.includes(n)){CFG.salads.push(n);a=true}});return a};
 try{ktSalAdd(JSON.parse(localStorage.getItem('kt_xsal')||'[]'))}catch(e){}
 fetch('https://script.google.com/macros/s/AKfycbyjnz4TieIHirizl12MdUPSlxRbV1k0abplFRymWvUzZBNa161SMQ-NlsXppH37TYqs/exec',{method:'POST',body:JSON.stringify({action:'agentConfig'})}).then(r=>r.json()).then(c=>{if(!c||!Array.isArray(c.xsal))return;try{localStorage.setItem('kt_xsal',JSON.stringify(c.xsal))}catch(e){}
-  const chk=[...document.querySelectorAll('#salList input')].map(x=>x.checked);if(ktSalAdd(c.xsal)){tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||null]),"sa");chk.forEach((v,i)=>{const el=document.getElementById('sa'+i);if(el)el.checked=v})}}).catch(()=>{});
-tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||null]),"sa");tiles("sideList",CFG.sides,"si");
+  const chk=[...document.querySelectorAll('#salList input')].map(x=>x.checked);if(ktSalAdd(c.xsal)){tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||""]),"sa");chk.forEach((v,i)=>{const el=document.getElementById('sa'+i);if(el)el.checked=v})}}).catch(()=>{});
+tiles("salList",CFG.salads.map(n=>[n,SAL_IMG[n]||""]),"sa");tiles("sideList",CFG.sides,"si");
 tiles("breadList",[["ללא",""],...CFG.breadTypes.map(b=>[b,b==="לחמניות"?"bread":""])],"br","radio","bread");tiles("svcList",CFG.services,"sv");
 $("br0").checked=true;
 $("prog").innerHTML=steps.slice(0,LAST+1).map((s,i)=>`<button type="button" data-go="${i}" aria-label="שלב ${i+1}: ${s.dataset.name}" title="${s.dataset.name}"><i></i><span class="pl">${s.dataset.name}</span></button>`).join("");
@@ -1170,8 +1172,11 @@ render();
     if(PAGE==='shabbat'&&typeof state!=='undefined'){var t='';try{t=typeof calcTotal==='function'?calcTotal():''}catch(e){}
       return (state.orderType==='full'?'שבת קומפלט':state.orderType==='alc'?'בחירה חופשית':'שבת')+(state.guests?' · '+state.guests+' סועדים':'')+(state.step!=null?' · שלב '+(state.step+1):'')+(t&&+t>0?' · סכום בעגלה '+Math.round(+t)+' ₪':'')+' · לא נשלחה הזמנה'}
   }catch(e){}return (PAGE==='thursday'?'ליל שישי':'תפריט אירועים')+' · מילא/ה פרטים ולא שלח/ה הזמנה'}
-  function send(){if(submitted||!ok())return;var d=digits();if(!valid(d))return;var st=stage(),sig=d+'|'+st;if(sig===lastSent)return;lastSent=sig;
-    var body=JSON.stringify({action:'agentLead',phone:d,name:nm(),page:PAGE,stage:st,consent:true});
+  /* עמוד האירועים: מה הלקוח סימן עד עכשיו (חבילה/מסלול, מנות, סלטים, סועדים, תאריך, שדות) – אותו נוסח כמו הודעת ההזמנה */
+  function details(){try{if(PAGE!=='event'||typeof state!=='function'||typeof waText!=='function')return '';var s=state();if(!s||!s.p)return 'עוד לא נבחרה חבילה';
+    return waText(s,'').replace(/\*/g,'').split('\n').filter(function(l){l=l.trim();return l&&!/^━|^שם:|^טלפון:|^בקשת (הזמנה|הצעת מחיר)|^אשמח ל/.test(l)}).join('\n').slice(0,2500)}catch(e){return ''}}
+  function send(){if(submitted||!ok())return;var d=digits();if(!valid(d))return;var st=stage(),det=details(),sig=d+'|'+st+'|'+det;if(sig===lastSent)return;lastSent=sig;
+    var body=JSON.stringify({action:'agentLead',phone:d,name:nm(),page:PAGE,stage:st,details:det,consent:true});
     try{if(navigator.sendBeacon&&navigator.sendBeacon(API,new Blob([body],{type:'text/plain'})))return}catch(e){}
     try{fetch(API,{method:'POST',body:body,keepalive:true,mode:'no-cors'})}catch(e){}}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')send()});
