@@ -40,7 +40,7 @@ const KTA_CFG = {
   MARK_READ: false,          // false = המייל נשאר לא-נקרא כדי שתראה אותו
   EMAIL_DAILY_CAP: 60,       // מקסימום מיילים יוצאים ביום מהסוכן
   AI_MODEL_SET: 'אוטומטי',
-  AI_IN_EMAIL: false,        // true = גם במייל שלא זוהה, Gemini עונה (מומלץ להשאיר false)
+  AI_IN_EMAIL: false,        // לא בשימוש מאז 29.12.2026: המייל עונה באותו מסלול כמו הצ'אט, רק ללקוחות ורק בתשובה ודאית
   AI_DAILY_CAP: 400
 };
 
@@ -346,32 +346,74 @@ function kta_processInbox() {
       const msgs = th.getMessages(), m = msgs[msgs.length - 1];
       const from = m.getFrom(), addr = (from.match(kta_EMAIL_RE_) || [''])[0].toLowerCase();
       KTA_WHO = 'מייל:' + addr;
-      if (!addr || addr === me || kta_isAutomated_(m, addr)) { th.addLabel(review); return; }
+      const subj = m.getSubject();
+      const toReview = why => { th.addLabel(review); kta_logRow_('Gmail', addr, 'לבדיקה', subj, why); };   // בלי מענה, בלי סימון כנקרא
+      if (!addr || addr === me) { th.addLabel(review); return; }
+      if (kta_isAutomated_(m, addr) || kta_isSupplier_(addr)) return toReview('ספק / מייל אוטומטי');
       const body = kta_stripQuoted_(m.getPlainBody() || '').slice(0, 3000);
-      const text = m.getSubject() + '\n' + body;
-      const it = kta_detect_(text);
+      const text = subj + '\n' + body;
       const c = CacheService.getScriptCache(), ck = 'kta_g_' + addr;
-      if (c.get(ck)) { th.addLabel(review); return; }      // כבר ענינו לשולח הזה ב-6 שעות האחרונות
-      let reply = null;
-      if (it.status) {
-        const f = kta_findOidPhone_(text);
-        const r = f.oid && f.phone ? kta_findOrder_(f.oid, f.phone) : null;
-        reply = kta_emailWrap_(kta_firstName_(from), r ? kta_statusText_(r) : 'כדי לבדוק סטטוס, השיבו למייל הזה עם מספר ההזמנה והטלפון שהוזן בהזמנה.', [], false);
-      } else if (it.any) {
-        const a = kta_compose_(it, 'he', kta_pageOf_(it));
-        reply = kta_emailWrap_(kta_firstName_(from), a.text + (it.menu || it.file ? '\n📎 התפריט מצורף כתמונה וכקובץ PDF.' : ''), a.links, it.menu || it.link);
-      } else if (KTA_CFG.AI_IN_EMAIL) {
-        const ai = kta_askAI_(text.slice(0, 1500), 'he');
-        if (ai) reply = kta_emailWrap_(kta_firstName_(from), ai, kta_baseLinks_('he'), false);
-      }
-      if (!reply || !kta_emailQuota_()) { th.addLabel(review); kta_logRow_('Gmail', addr, 'לבדיקה', m.getSubject(), ''); return; }
-      th.reply(reply.text, { htmlBody: reply.html, name: KTA_CFG.NAME, attachments: (it.menu || it.file ? kta_menuPdfs_(kta_pageOf_(it)) : []) });
+      if (c.get(ck)) return toReview('כבר נענה ב-6 השעות האחרונות');
+      if (!kta_mailCustomer_(addr, text)) return toReview('לא לקוח (אין הזמנה עם המייל או הטלפון)');
+      const a = kta_mailAnswer_(text);
+      if (!a.ok) return toReview(a.why);
+      if (!kta_emailQuota_()) return toReview('מכסת מיילים יומית');
+      const reply = kta_emailWrap_(kta_firstName_(from), a.text + (a.pdf ? '\n📎 התפריט מצורף כתמונה וכקובץ PDF.' : ''), a.links || [], a.siteLinks);
+      th.reply(reply.text, { htmlBody: reply.html, name: KTA_CFG.NAME, attachments: a.pdf ? kta_menuPdfs_(a.page) : [] });
       th.addLabel(done);
       if (KTA_CFG.MARK_READ) th.markRead();
       c.put(ck, '1', 6 * 3600);
-      kta_logRow_('Gmail', addr, Object.keys(it).filter(k => it[k] === true).join(','), m.getSubject(), 'נענה');
+      kta_logRow_('Gmail', addr, a.kind, subj, 'נענה: ' + String(a.text).slice(0, 300));
     });
   } finally { mc.remove('kta_inbox_run'); }
+}
+
+/* מענה מייל – רק ללקוחות, באותו מסלול כמו הצ'אט, ורק כשהתשובה ודאית וממוקדת (החלטת דב 29.12.2026) */
+function kta_isSupplier_(addr) {
+  return /sumit\.co\.il|bezeq|b144|leumi|hapoalim|discount|mizrahi|mercantile|otsar|isracard|cal-online|max\.co\.il|paypal|no-?reply|support@/i.test(addr) ||
+    /(^|[.@_+-])(bank|banking|cpa|roeh|heshbon|cheshbon|accounting|billing|invoice|invoices)([.@_+-]|$)/i.test(addr);
+}
+/* לקוח = המייל של השולח מופיע בהזמנה, או טלפון מהמייל תואם טלפון של הזמנה (כולל מספר הזמנה + טלפון) */
+function kta_mailCustomer_(addr, text) {
+  const sh = kta_ss_().getSheetByName(KTA_CFG.ORDERS_TAB);
+  if (!sh || sh.getLastRow() < 2) return false;
+  const v = sh.getDataRange().getDisplayValues(), H = v[0].map(h => String(h).trim());
+  const cPh = H.findIndex(h => /^טלפון/.test(h)), cPl = H.findIndex(h => /^payload$/i.test(h));
+  const phones = (String(text).replace(/[-\s]/g, '').match(/(?:\+?972|0)5\d{8}/g) || []).map(x => kta_digits_(x).slice(-9));
+  const want = String(addr || '').toLowerCase();
+  for (let i = 1; i < v.length; i++) {
+    if (cPh > -1 && phones.length && phones.indexOf(kta_digits_(v[i][cPh]).slice(-9)) > -1) return true;
+    if (want && v[i].join(' ').toLowerCase().indexOf(want) > -1) return true;
+    if (want && cPl > -1 && v[i][cPl]) {
+      try { if (Utilities.newBlob(Utilities.base64DecodeWebSafe(String(v[i][cPl]))).getDataAsString().toLowerCase().indexOf(want) > -1) return true; } catch (e) { }
+    }
+  }
+  return false;
+}
+/* תשובה כמו בצ'אט (kta_customerAI_ עם ה-KB, ואם אין – kta_compose_), בלי שליחת תפריט לכתובת אחרת ובלי יצירת בקשת הזמנה */
+function kta_mailAnswer_(text) {
+  const it = kta_detect_(text), page = kta_pageOf_(it) || '';
+  if (it.status) {
+    const f = kta_findOidPhone_(text), r = f.oid && f.phone ? kta_findOrder_(f.oid, f.phone) : null;
+    return r ? { ok: true, kind: 'status', text: kta_statusText_(r), links: [] } : { ok: false, why: 'סטטוס בלי מספר הזמנה וטלפון תואמים' };
+  }
+  const strong = ['menu', 'thursday', 'shabbat', 'event', 'hours', 'address', 'kashrut', 'delivery', 'price', 'file'].some(k => it[k]);
+  if (!strong && !/\?|האם |אפשר |כמה |מתי |איפה |יש לכם/.test(text)) return { ok: false, why: 'אין שאלה ברורה' };
+  let res = null;
+  if (kta_aiKey_()) res = kta_customerAI_(String(text).slice(0, 1500), [], 'he', page, { noHandoff: true });
+  if (!res && strong) { res = kta_compose_(it, 'he', page); if (res) { res.pdf = !!(it.menu || it.file); res.siteLinks = !!(it.menu || it.link); } }
+  if (!res || !res.text) return { ok: false, why: 'אין תשובה מבוססת' };
+  const why = kta_mailUnsure_(res.text);
+  if (why) return { ok: false, why: why };
+  return { ok: true, kind: res.ai ? 'ai' : Object.keys(it).filter(k => it[k] === true).join(','), text: res.text, links: res.links || [], pdf: !!res.pdf, siteLinks: !!res.siteLinks, page: page };
+}
+function kta_mailUnsure_(t) {
+  t = String(t || '');
+  if (/לא בטוח|לא הבנתי|לא יודע|אין לי מידע|אינני יודע|ייתכן ש|אולי |יכול להיות ש|נראה לי/.test(t)) return 'תשובה לא ודאית';
+  if (t.length > 700) return 'תשובה ארוכה מדי';
+  const kb = String(kta_kb_() || '');
+  const bad = ['הנחה', 'ביטול', 'לבטל', 'החזר', 'זיכוי', 'במלאי', 'זמינות', 'זמין', 'מובטח', 'מבטיחים', 'תוך שעה', 'תוך חצי שעה', 'אספקה מהירה'].filter(w => t.indexOf(w) > -1 && kb.indexOf(w) < 0);
+  return bad.length ? 'התחייבות שלא מופיעה ב-KB (' + bad.join(', ') + ')' : '';
 }
 
 function kta_isAutomated_(m, addr) {
@@ -1276,7 +1318,7 @@ function kta_nowIL_() {
   return 'יום ' + days[Number(Utilities.formatDate(d, 'Asia/Jerusalem', 'u')) % 7] + ', ' + Utilities.formatDate(d, 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
 }
 
-function kta_customerAI_(q, hist, lang, page) {
+function kta_customerAI_(q, hist, lang, page, opt) {
   const contents = [];
   (hist || []).forEach(h => { const t = String(h && h.t || '').slice(0, 800); if (t) contents.push({ role: h.r === 'u' ? 'user' : 'model', parts: [{ text: t }] }); });
   while (contents.length && contents[0].role !== 'user') contents.shift();          // Gemini: השיחה מתחילה בלקוח
@@ -1293,7 +1335,7 @@ function kta_customerAI_(q, hist, lang, page) {
   let links = [];
   (Array.isArray(j.links) ? j.links : []).slice(0, 3).forEach(k => { if (k === 'files') links = links.concat(kta_fileLinks_(kta_keysOf_({ event: page === 'event', thursday: page === 'thursday', shabbat: page === 'shabbat' })).slice(0, 2)); else if (L[k]) links.push(L[k]); });
   const res = { ok: true, text: text, links: kta_dedupe_(links), ai: true };
-  if (j.handoff && j.handoff.phone && j.handoff.name) {
+  if (!(opt && opt.noHandoff) && j.handoff && j.handoff.phone && j.handoff.name) {
     const h = kta_chatLead_(j.handoff);
     if (h) { res.lead = h; res.links.push(kta_waLink_('שלום, שלחתי בקשה בצ\'אט (' + h + ')')); }
   }
@@ -1582,7 +1624,9 @@ function kta_printAdd_(o) {
   else { title = String(o.title || 'הודעה פנימית').slice(0, 60); text = String(o.text || '').trim().slice(0, 1500); if (!text) return { ok: false, text: 'אין מה להדפיס – כתבו טקסט.' }; }
   const sh = kta_tab_(KTA_PRN_TAB, KTA_PRN_COLS);
   const recent = kta_rows_(sh, 9).filter(r => r[7] === 'ממתין' && r[4] === title);
-  if (recent.length) return { ok: false, text: 'המסמך הזה כבר בתור להדפסה – הוא יודפס תוך פחות מדקה.' };   // מונע הדפסה כפולה מלחיצה כפולה
+  if (recent.length) return { ok: false, text: 'המסמך הזה כבר בתור להדפסה – הוא יודפס תוך פחות מדקה.' };
+  const sch0 = kta_printSched_(o);   // אותו מסמך לאותו מועד – לא לתזמן פעמיים
+  if (sch0 && kta_rows_(sh, 10).some(r => r[7] === 'מתוזמן' && r[4] === title && r[9] === sch0)) return { ok: false, text: 'המסמך הזה כבר מתוזמן ל-' + sch0 + '.' };   // מונע הדפסה כפולה מלחיצה כפולה
   const id = 'INT-' + Utilities.formatDate(now, 'Asia/Jerusalem', 'MMddHHmmss') + Math.random().toString(36).slice(2, 4).toUpperCase();
   const who = String(o.by || KTA_ME || KTA_WHO).slice(0, 30);
   const sched = kta_printSched_(o);
