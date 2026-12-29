@@ -379,7 +379,8 @@ function kta_mailCustomer_(addr, text) {
   if (!sh || sh.getLastRow() < 2) return false;
   const v = sh.getDataRange().getDisplayValues(), H = v[0].map(h => String(h).trim());
   const cPh = H.findIndex(h => /^טלפון/.test(h)), cPl = H.findIndex(h => /^payload$/i.test(h));
-  const phones = (String(text).replace(/[-\s]/g, '').match(/(?:\+?972|0)5\d{8}/g) || []).map(x => kta_digits_(x).slice(-9));
+  const own = ['0525716969', KTA_CFG.PHONE, KTA_CFG.WHATSAPP].map(x => kta_digits_(x || '').slice(-9)).filter(x => x.length === 9);   // מספרי העסק עצמו – לא מזהים לקוח
+  const phones = (String(text).replace(/[-\s]/g, '').match(/(?:\+?972|0)5\d{8}/g) || []).map(x => kta_digits_(x).slice(-9)).filter(x => own.indexOf(x) < 0);
   const want = String(addr || '').toLowerCase();
   for (let i = 1; i < v.length; i++) {
     if (cPh > -1 && phones.length && phones.indexOf(kta_digits_(v[i][cPh]).slice(-9)) > -1) return true;
@@ -410,6 +411,7 @@ function kta_mailAnswer_(text) {
 function kta_mailUnsure_(t) {
   t = String(t || '');
   if (/לא בטוח|לא הבנתי|לא יודע|אין לי מידע|אינני יודע|ייתכן ש|אולי |יכול להיות ש|נראה לי/.test(t)) return 'תשובה לא ודאית';
+  if (/אעביר|נעביר|העברתי|רשמתי|נרשמה|נחזור אלי|נחזור לך|אחזור אלי|יחזרו אלי|ניצור (איתך |אתך )?קשר|נציג (י|ת)|נבדוק ונ|נעדכן אות|אעדכן אות/.test(t)) return 'הבטחת חזרה/העברה – צריך טיפול אנושי';
   if (t.length > 700) return 'תשובה ארוכה מדי';
   const kb = String(kta_kb_() || '');
   const bad = ['הנחה', 'ביטול', 'לבטל', 'החזר', 'זיכוי', 'במלאי', 'זמינות', 'זמין', 'מובטח', 'מבטיחים', 'תוך שעה', 'תוך חצי שעה', 'אספקה מהירה'].filter(w => t.indexOf(w) > -1 && kb.indexOf(w) < 0);
