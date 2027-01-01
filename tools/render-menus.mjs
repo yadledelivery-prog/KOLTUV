@@ -90,6 +90,7 @@ const nis = n => n + ' ₪';
 /* ---------- שבת ---------- */
 function shabbatBody() {
   const S = SH, alcP = it => {
+    if (it.fixed) return [it.fixed.map(o => nis(o.price)).join(' / '), it.fixed.map(o => o.label).join(' / ')];
     if (it.price500) return [nis(it.price500), 'כלי 500 מ"ל'];
     if (it.price100) return [nis(it.price100) + ' / 100 גר\'', it.weights ? 'מגשים ' + it.weights.join('/') + ' גר\'' : ''];
     if (it.unitType === 'g100') return [nis(it.price) + ' / 100 גר\'', ''];
@@ -165,7 +166,7 @@ for (const m of MENUS) {
 // בסיס ידע לסוכן (טקסט) – נבנה מאותם נתונים, כדי שהסוכן יצטט מחירים זהים לאתר
 function kb() {
   const S = SH, C = EV.CFG, T = TH, L = [];
-  const p = it => it.price500 ? it.price500 + ' ₪ (כלי 500 מ"ל)' : it.price100 ? it.price100 + ' ₪ ל-100 גרם' + (it.weights ? ' (מגשים ' + it.weights.join('/') + ' גרם)' : '') : it.unitType === 'g100' ? it.price + ' ₪ ל-100 גרם' : it.price + ' ₪' + (it.oldPrice ? ' (במקום ' + it.oldPrice + ')' : '') + (it.unitLabel && it.unitLabel !== 'מנה' ? ' ל' + it.unitLabel : '') + (it.grams ? ', כ-' + it.grams + ' גרם' : '');
+  const p = it => it.fixed ? it.fixed.map(o => o.label + ' ' + o.price + ' ₪').join(' · ') : it.price500 ? it.price500 + ' ₪ (כלי 500 מ"ל)' : it.price100 ? it.price100 + ' ₪ ל-100 גרם' + (it.weights ? ' (מגשים ' + it.weights.join('/') + ' גרם)' : '') : it.unitType === 'g100' ? it.price + ' ₪ ל-100 גרם' : it.price + ' ₪' + (it.oldPrice ? ' (במקום ' + it.oldPrice + ')' : '') + (it.unitLabel && it.unitLabel !== 'מנה' ? ' ל' + it.unitLabel : '') + (it.grams ? ', כ-' + it.grams + ' גרם' : '');
   const nm = it => it.name + (it.variants ? ' (' + it.variants.join(' / ') + ')' : '');
   const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
   L.push('# בסיס ידע – מעדניית כל טוב (נוצר אוטומטית מהאתר ב-' + today + ')');
@@ -183,7 +184,7 @@ function kb() {
   L.push('קומפלט – מנה עיקרית: ' + S.MAINS.map(x => nm(x) + (x.extraPerPortion ? ' (+' + x.extraPerPortion + ' ₪ למנה)' : '')).join(', ') + '. מנה עיקרית נוספת: ' + S.mainFee + ' ₪.');
   L.push('קומפלט – תוספות: ' + S.SIDES.map(nm).join(', ') + '. צ\'ולנט – תוספות: ' + S.CHOLENT_ADDONS.map(nm).join(', ') + '. סעודה שלישית: ' + S.THIRD_MEAL_MAIN.map(nm).join(', ') + '.');
   [['בחירה חופשית – מנה ראשונה', S.ALC_FIRST], ['בחירה חופשית – מנה עיקרית', S.ALC_MAINS], ['בחירה חופשית – תוספות', S.ALC_SIDES], ['בחירה חופשית – צ\'ולנט ותוספות', S.ALC_CHOLENT], ['בחירה חופשית – סעודה שלישית ומאפים', S.ALC_THIRD]]
-    .forEach(([h, a]) => L.push(h + ': ' + a.filter(x => !x.hidden && (x.price || x.price100 || x.price500)).map(x => nm(x) + ' ' + p(x)).join(' · ')));
+    .forEach(([h, a]) => L.push(h + ': ' + a.filter(x => !x.hidden && (x.price || x.price100 || x.price500 || x.fixed)).map(x => nm(x) + ' ' + p(x)).join(' · ')));
   L.push('סלטים (בחירה חופשית): כלי 270 מ"ל ' + S.s270 + ' ₪ – ' + S.ALC_SALADS.filter(n => n !== S.herring && !S.small.includes(n)).join(', ') + '. כלי 140 מ"ל ' + S.s140 + ' ₪ – ' + S.ALC_SALADS.filter(n => S.small.includes(n)).join(', ') + '. ' + S.herring + ' 140 מ"ל ' + S.herringP + ' ₪.');
   L.push('');
   L.push('## מסלול 2 – אירועים: אזכרה, ברית, קידוש, שבת חתן (קישור: ' + SITE + ')');

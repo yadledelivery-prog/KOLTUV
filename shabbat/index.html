@@ -470,6 +470,7 @@ const ALC_SIDES = [
   {id:'antipasti', name:'אנטיפסטי', price500:15, price100:5, density:0.55},
 ];
 function flatOptions(list){ return list.flatMap(sd=>{
+  if(sd.fixed) return sd.fixed.map(o=>({id:sd.id+'@'+o.g, parent:sd.id, size:o.g, fixedLabel:o.label, sizeLabel:o.label, showGrams:false, name:sd.name, unitType:'unit', unitLabel:o.label, grams:o.g, price:o.price}));
   if(sd.density) return SIDE_SIZES.map(ml=>{ const grams=Math.round(ml*sd.density);
     return {id:sd.id+'@'+ml, parent:sd.id, size:ml, sizeLabel:ml+' מ"ל', showGrams:true, name:sd.name, unitType:'unit', unitLabel:'כלי '+ml+' מ"ל', grams,
             price: sd.price500!=null ? Math.round(sd.price500*ml/500) : Math.max(5, Math.round(sd.price100*grams/100/5)*5)}; });
@@ -492,7 +493,10 @@ const ALC_MAINS = [
 ];
 
 const ALC_CHOLENT = [
-  {id:'cholent', name:'טשולנט / חמין', price:7, unitType:'g100'},
+  /* צ'ולנט (מ-1.1.2027, הוראת דב): שתי יחידות קבועות בלבד – חצי קילו 40 ₪, קילו 75 ₪ (כמו בליל שישי). אין מכירה לפי 100 גרם */
+  {id:'cholent', name:"צ'ולנט בשרי", fixed:[{g:500,label:'חצי קילו',price:40},{g:1000,label:'קילו',price:75}]},
+  /* ישן (לפי 100 גרם) – מוסתר, נשאר רק כדי שהזמנות קודמות ייפתחו במחיר שלהן */
+  {id:'cholent', name:'טשולנט / חמין', price:7, unitType:'g100', hidden:true},
   {id:'egg', name:'ביצה חומה', price:5, unitType:'unit', unitLabel:'ביצה'},
   {id:'kishke', name:'קישקע', price:7, unitType:'unit', unitLabel:'יחידה'},
   {id:'kishke_keves', name:'קישקע כבש', price:8, unitType:'unit', unitLabel:'יחידה'},
@@ -1398,14 +1402,14 @@ function setCartVariant(cat, id, val){
 }
 
 function alcGroupRow(cat, sd, flat){
-  if(!sd.density && !sd.weights) return alcItemRow(cat, sd);
+  if(!sd.density && !sd.weights && !sd.fixed) return alcItemRow(cat, sd);
   const items = flat.filter(x=>x.parent===sd.id);
   const any = items.some(x=>(state.cart[cat+':'+x.id]||0)>0);
-  const hint = sd.weights ? tui('לפי משקל — מספר השניצלים משתנה לפי גודל הנתח') : tui('כלי 500 מ"ל — אפשר להזמין כמה כלים');
+  const hint = sd.fixed ? tui('חצי קילו או קילו') : sd.weights ? tui('לפי משקל — מספר השניצלים משתנה לפי גודל הנתח') : tui('כלי 500 מ"ל — אפשר להזמין כמה כלים');
   return `<div class="item-row ${any?'has-qty':''}" style="flex-wrap:wrap">
     ${thumb(sd.id)}<div class="item-info"><div class="item-name">${t(sd.name)}${tagsHtml(sd.id)}</div><div class="cnote">${hint}</div></div>
     <div class="sizes">${items.map(x=>{const q=state.cart[cat+':'+x.id]||0;
-      return `<div class="sz ${q>0?'on':''}"><div class="szl"><b>${x.showGrams?x.size+' '+tui('מ"ל'):x.size+' '+tui('גרם')}</b><br>${x.showGrams?gramsNote(x.grams):'&nbsp;'}<br><b style="color:var(--maroon)">${x.price} ₪</b></div>
+      return `<div class="sz ${q>0?'on':''}"><div class="szl"><b>${x.fixedLabel?tui(x.fixedLabel):x.showGrams?x.size+' '+tui('מ"ל'):x.size+' '+tui('גרם')}</b><br>${x.showGrams?gramsNote(x.grams):'&nbsp;'}<br><b style="color:var(--maroon)">${x.price} ₪</b></div>
         <div class="stepper"><button onclick="changeCartUnit('${cat}','${x.id}',-1)">–</button><span class="qty">${q}</span><button onclick="changeCartUnit('${cat}','${x.id}',1)">+</button></div></div>`}).join('')}</div>
   </div>`;
 }
